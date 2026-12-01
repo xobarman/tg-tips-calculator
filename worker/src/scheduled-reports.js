@@ -51,6 +51,10 @@ export async function runScheduledReports(env,today,render,send=fetch) {
     if(!claim.meta?.changes) continue;
     let status='failed';
     try {
+      if(window.kind!=='day') {
+        const close=await env.DB.prepare('SELECT close_date FROM automatic_period_closures WHERE close_date=?').bind(window.to).first();
+        if(!close) throw Error('Automatic period close has not completed');
+      }
       const card=await buildScheduledCard(env,window);
       const result=await sendReportCard(env,card,render,send);
       if(result.status==='sent') status='sent';

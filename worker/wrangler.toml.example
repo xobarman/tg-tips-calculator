@@ -16,8 +16,3 @@ migrations_dir = "migrations"
 
 # Never commit TELEGRAM_BOT_TOKEN here.
 # Configure it with: npx wrangler secret put TELEGRAM_BOT_TOKEN
-
-[[rules]]
-type = "Data"
-globs = ["**/*.ttf"]
-fallthrough = true

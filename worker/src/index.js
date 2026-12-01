@@ -1,5 +1,3 @@
-import { runScheduledReports } from './scheduled-reports.js';
-const renderReport = async card => (await import('./report-png-worker.js')).renderWorkerPng(card);
 import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
 import { auditHistory } from './audit-history.js';
 import { notifyCalculationGroup } from './group-report.js';
@@ -261,7 +259,7 @@ async function saveCalculation(request, env, user) {
     morningKopecks,
     eveningKopecks,
     result,
-  }, fetch, renderReport);
+  });
   return { id, businessDate, replaced: Boolean(existing), ...result, groupNotification };
 }
 
@@ -494,11 +492,7 @@ async function updateStaffAccess(request, env, user) {
 
 export default {
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil((async () => {
-      const today = businessDateNow();
-      await settleClosedPeriods(env,today);
-      await runScheduledReports(env,today,renderReport);
-    })());
+    ctx.waitUntil(settleClosedPeriods(env));
   },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);

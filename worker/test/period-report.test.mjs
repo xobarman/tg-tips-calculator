@@ -13,6 +13,7 @@ function setup() {
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec('CREATE TABLE calculations(id TEXT PRIMARY KEY,business_date TEXT,is_active INTEGER,total_kopecks INTEGER,morning_kopecks INTEGER,evening_kopecks INTEGER); CREATE TABLE payouts(calculation_id TEXT,employee_name TEXT,position INTEGER,amount_kopecks INTEGER); CREATE TABLE payments(employee_name TEXT,business_date TEXT,amount_kopecks INTEGER,created_by_telegram_id TEXT);');
   sqlite.exec(readFileSync(new URL('../migrations/0008_report_deliveries.sql',import.meta.url),'utf8'));
+  sqlite.exec("CREATE TABLE automatic_period_closures(close_date TEXT PRIMARY KEY); INSERT INTO automatic_period_closures VALUES ('2026-11-30')");
   const env={DB:{prepare(sql){return {bind(...args){const stmt=sqlite.prepare(sql);return {first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:stmt.run(...args).changes}})};}}}}};
   const add=(id,day,amount,active=1)=>{sqlite.prepare('INSERT INTO calculations VALUES(?,?,?,0,0,0)').run(id,day,active);sqlite.prepare('INSERT INTO payouts VALUES(?,?,1,?)').run(id,'Анна',amount);};
   const pay=(day,amount)=>sqlite.prepare('INSERT INTO payments VALUES(?,?,?,?)').run('Анна',day,amount,'AUTO_BANK_SCHEDULE');

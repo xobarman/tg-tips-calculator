@@ -1,7 +1,7 @@
 import { accrualPeriod } from './accruals.js';
 import { EMPLOYEES, calculateDistribution } from './calc.js';
-import { shiftCard, missingDayCard, totalsCard } from './report-card.js';
-import { sendReportCard } from './group-report.js';
+import { missingDayCard, totalsCard, cardText } from './report-card.js';
+import { deliverReport, formatCalculationReport } from './group-report.js';
 
 export function yesterdayIso(today) {
   const d=new Date(today+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-1); return d.toISOString().slice(0,10);
@@ -16,7 +16,7 @@ export function reportWindows(today) {
 export async function buildScheduledCard(env, window) {
   const {kind,from,to}=window;
   if(kind==='day') {
-    const c=await env.DB.prepare('SELECT id,total_kopecks,morning_kopecks,evening_kopecks FROM calculations WHERE business_date=? AND is_active=1').bind(from).first();
+    const c=await env.DB.prepare('SELECT id,total_kopecks,morning_kopecks,evening_kopecks,created_by_name FROM calculations WHERE business_date=? AND is_active=1').bind(from).first();
     if(!c) return missingDayCard(from);
     const rows=(await env.DB.prepare('SELECT position,employee_name,amount_kopecks FROM payouts WHERE calculation_id=? ORDER BY position').bind(c.id).all()).results||[];
     const employees=[1,2,3].map(i=>rows.find(r=>r.position===i)?.employee_name||'');
@@ -24,7 +24,7 @@ export async function buildScheduledCard(env, window) {
     if(result.payouts.some(p=>rows.find(r=>r.position===p.position)?.amount_kopecks!==p.amountKopecks)) {
       throw new Error('Stored calculation does not match payout distribution');
     }
-    return shiftCard({businessDate:from,result},true);
+    return {text:formatCalculationReport({businessDate:from,createdByName:c.created_by_name,totalKopecks:c.total_kopecks,morningKopecks:c.morning_kopecks,eveningKopecks:c.evening_kopecks,result})};
   }
   const rows=(await env.DB.prepare(`WITH ledger AS (
     SELECT p.employee_name,p.amount_kopecks AS earned,0 AS scheduled,0 AS manual
@@ -39,28 +39,27 @@ export async function buildScheduledCard(env, window) {
   const byName=new Map(rows.map(r=>[r.employee_name,r]));
   return totalsCard(kind,from,to,EMPLOYEES.map(employeeName=>({employeeName,earned:0,scheduled:0,manual:0,...byName.get(employeeName)})));
 }
-// A retry may reclaim a failed or stale delivery. Telegram does not provide an
-// idempotency key; a lost acknowledgement can still cause a duplicate.
-export async function runScheduledReports(env,today,render,send=fetch) {
+
+export async function runScheduledReports(env,today,send=fetch) {
   if(!/^-\d{5,20}$/.test(String(env.TIPS_GROUP_CHAT_ID||'').trim())||!env.TELEGRAM_BOT_TOKEN) return [];
   const outcomes=[];
   for(const window of reportWindows(today)) {
-    const claim=await env.DB.prepare(`INSERT INTO report_deliveries(report_key,status) VALUES (?,'sending')
-      ON CONFLICT(report_key) DO UPDATE SET status='sending',updated_at=CURRENT_TIMESTAMP
-      WHERE status='failed' OR (status='sending' AND updated_at < datetime('now','-10 minutes'))`).bind(window.key).run();
-    if(!claim.meta?.changes) continue;
-    let status='failed';
-    try {
+    let key=window.key;
+    // A committed shift is reported immediately. Cron retries the same active
+    // calculation only if its immediate report was not acknowledged.
+    if(window.kind==='day') {
+      const row=await env.DB.prepare('SELECT id FROM calculations WHERE business_date=? AND is_active=1').bind(window.from).first();
+      if(row) key='shift-'+row.id;
+    }
+    const result=await deliverReport(env,key,async()=>{
       if(window.kind!=='day') {
         const close=await env.DB.prepare('SELECT close_date FROM automatic_period_closures WHERE close_date=?').bind(window.to).first();
         if(!close) throw Error('Automatic period close has not completed');
       }
-      const card=await buildScheduledCard(env,window);
-      const result=await sendReportCard(env,card,render,send);
-      if(result.status==='sent') status='sent';
-    } catch { /* a retry must not affect financial data */ }
-    await env.DB.prepare('UPDATE report_deliveries SET status=?,updated_at=CURRENT_TIMESTAMP WHERE report_key=?').bind(status,window.key).run();
-    outcomes.push({key:window.key,status});
+      const report=await buildScheduledCard(env,window);
+      return report.text || cardText(report);
+    },send);
+    if(result.status!=='skipped') outcomes.push({key,status:result.status});
   }
   return outcomes;
 }

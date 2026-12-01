@@ -33,6 +33,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       ALLOWED_TELEGRAM_USER_IDS: ${{ secrets.ALLOWED_TELEGRAM_USER_IDS }}
       OWNER_TELEGRAM_USER_ID: ${{ secrets.OWNER_TELEGRAM_USER_ID }}
+      TIPS_GROUP_CHAT_ID: ${{ secrets.TIPS_GROUP_CHAT_ID }}
       DB_NAME: tg-tips-calculator-prod-20260916
       WORKER_NAME: tg-tips-calculator
 
@@ -152,6 +153,15 @@ jobs:
         working-directory: worker
         shell: bash
         run: printf '%s' "$OWNER_TELEGRAM_USER_ID" | npx wrangler secret put OWNER_TELEGRAM_USER_ID --config wrangler.prod.toml
+
+      - name: Configure production report group
+        working-directory: worker
+        shell: bash
+        run: |
+          if [[ -n "$TIPS_GROUP_CHAT_ID" ]]; then
+            [[ "$TIPS_GROUP_CHAT_ID" =~ ^-[0-9]{5,20}$ ]]
+            printf '%s' "$TIPS_GROUP_CHAT_ID" | npx wrangler secret put TIPS_GROUP_CHAT_ID --config wrangler.prod.toml
+          fi
 
       - name: Smoke test production health
         shell: bash

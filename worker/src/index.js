@@ -1,6 +1,7 @@
 import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
 import { auditHistory } from './audit-history.js';
-import { notifyCalculationGroup } from './group-report.js';
+import { deliverReport, formatCalculationReport } from './group-report.js';
+import { runScheduledReports } from './scheduled-reports.js';
 import { canCreateCalculationForDate } from './day-access.js';
 import { accrualPeriod, closedPeriodsBefore, FIRST_AUTO_PERIOD_START, periodOutstandingKopecks } from './accruals.js';
 import { STAFF_ACCESS_NAMES, listStaffAccess, resolveStaffAccess, saveStaffAccess, validateTelegramId } from './staff-access.js';
@@ -251,7 +252,8 @@ async function saveCalculation(request, env, user) {
     throw error;
   }
 
-  const groupNotification = await notifyCalculationGroup(env, {
+  let groupNotification = {status:'failed'};
+  try { groupNotification = await deliverReport(env, 'shift-'+id, () => formatCalculationReport({
     businessDate,
     replaced: Boolean(existing),
     createdByName: displayName,
@@ -259,7 +261,7 @@ async function saveCalculation(request, env, user) {
     morningKopecks,
     eveningKopecks,
     result,
-  });
+  })); } catch { /* D1 save already committed */ }
   return { id, businessDate, replaced: Boolean(existing), ...result, groupNotification };
 }
 
@@ -492,7 +494,11 @@ async function updateStaffAccess(request, env, user) {
 
 export default {
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(settleClosedPeriods(env));
+    ctx.waitUntil((async () => {
+      const today=businessDateNow();
+      await settleClosedPeriods(env,today);
+      await runScheduledReports(env,today);
+    })());
   },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);

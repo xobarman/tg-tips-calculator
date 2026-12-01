@@ -4,18 +4,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { periodBalance } from '../src/index.js';
 import { reportWindows, runScheduledReports } from '../src/scheduled-reports.js';
-import { renderPng } from '../src/report-png.js';
-import { shiftCard, totalsCard, renderCardSvg } from '../src/report-card.js';
-import { sendReportCard } from '../src/group-report.js';
+import { shiftCard, totalsCard, cardText } from '../src/report-card.js';
+import { sendReportText, deliverReport } from '../src/group-report.js';
 import { calculateDistribution } from '../src/calc.js';
 
 function setup() {
   const sqlite=new DatabaseSync(':memory:');
-  sqlite.exec('CREATE TABLE calculations(id TEXT PRIMARY KEY,business_date TEXT,is_active INTEGER,total_kopecks INTEGER,morning_kopecks INTEGER,evening_kopecks INTEGER); CREATE TABLE payouts(calculation_id TEXT,employee_name TEXT,position INTEGER,amount_kopecks INTEGER); CREATE TABLE payments(employee_name TEXT,business_date TEXT,amount_kopecks INTEGER,created_by_telegram_id TEXT);');
+  sqlite.exec('CREATE TABLE calculations(id TEXT PRIMARY KEY,business_date TEXT,is_active INTEGER,total_kopecks INTEGER,morning_kopecks INTEGER,evening_kopecks INTEGER,created_by_name TEXT); CREATE TABLE payouts(calculation_id TEXT,employee_name TEXT,position INTEGER,amount_kopecks INTEGER); CREATE TABLE payments(employee_name TEXT,business_date TEXT,amount_kopecks INTEGER,created_by_telegram_id TEXT);');
   sqlite.exec(readFileSync(new URL('../migrations/0008_report_deliveries.sql',import.meta.url),'utf8'));
   sqlite.exec("CREATE TABLE automatic_period_closures(close_date TEXT PRIMARY KEY); INSERT INTO automatic_period_closures VALUES ('2026-11-30')");
   const env={DB:{prepare(sql){return {bind(...args){const stmt=sqlite.prepare(sql);return {first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:stmt.run(...args).changes}})};}}}}};
-  const add=(id,day,amount,active=1)=>{sqlite.prepare('INSERT INTO calculations VALUES(?,?,?,0,0,0)').run(id,day,active);sqlite.prepare('INSERT INTO payouts VALUES(?,?,1,?)').run(id,'Анна',amount);};
+  const add=(id,day,amount,active=1)=>{sqlite.prepare('INSERT INTO calculations(id,business_date,is_active,total_kopecks,morning_kopecks,evening_kopecks) VALUES(?,?,?,0,0,0)').run(id,day,active);sqlite.prepare('INSERT INTO payouts VALUES(?,?,1,?)').run(id,'Анна',amount);};
   const pay=(day,amount)=>sqlite.prepare('INSERT INTO payments VALUES(?,?,?,?)').run('Анна',day,amount,'AUTO_BANK_SCHEDULE');
   return {sqlite,env,add,pay};
 }
@@ -47,28 +46,39 @@ test('schedule follows Moscow period boundaries including February and year roll
   assert.equal(reportWindows('2028-03-01')[1].to,'2028-02-29');
   assert.equal(reportWindows('2026-12-02').length,1);
 });
-test('PNG screenshot-like card renders with Cyrillic font and Telegram receives image',async()=>{
+test('text report has Cyrillic, amounts and Telegram target',async()=>{
   const result=calculateDistribution({totalKopecks:497600,morningKopecks:0,eveningKopecks:0,employees:['Александр','Александра','']});
   const card=shiftCard({businessDate:'2026-12-01',result});
-  assert.match(renderCardSvg(card),/Александр/);assert.match(renderCardSvg(card),/2\s288,96/);
-  const fonts=['400Regular/NotoSans_400Regular.ttf','700Bold/NotoSans_700Bold.ttf'].map(p=>readFileSync(new URL('../node_modules/@expo-google-fonts/noto-sans/'+p,import.meta.url)));
-  const png=await renderPng(card,fonts);
-  assert.deepEqual([...png.slice(0,8)],[137,80,78,71,13,10,26,10]);assert.ok(png.length>10000);
-  const report=await sendReportCard({TELEGRAM_BOT_TOKEN:'test',TIPS_GROUP_CHAT_ID:'-1001234567890'},card,async()=>png,async(url,req)=>{
-    assert.match(url,/sendPhoto$/);assert.equal(req.body.get('chat_id'),'-1001234567890');assert.equal(req.body.get('photo').type,'image/png');return {ok:true,json:async()=>({ok:true})};
+  const text=cardText(card);
+  assert.match(text,/Александр/);assert.match(text,/2\s288,96/);
+  const report=await sendReportText({TELEGRAM_BOT_TOKEN:'test',TIPS_GROUP_CHAT_ID:'-1001234567890'},text,async(url,req)=>{
+    assert.match(url,/sendMessage$/);assert.equal(JSON.parse(req.body).chat_id,'-1001234567890');assert.equal(JSON.parse(req.body).text,text);return {ok:true,json:async()=>({ok:true})};
   });
   assert.equal(report.status,'sent');
 });
 test('scheduled reports use a delivery key and do not duplicate on repeated cron',async()=>{
   const {env}=setup();env.TELEGRAM_BOT_TOKEN='test';env.TIPS_GROUP_CHAT_ID='-1001234567890';
   let calls=0;
-  const render=async()=>new Uint8Array([137,80,78,71]);
   const send=async()=>{calls++;return {ok:true,json:async()=>({ok:true})}};
-  const first=await runScheduledReports(env,'2026-12-01',render,send);
+  const first=await runScheduledReports(env,'2026-12-01',send);
   assert.equal(first.length,3);assert.equal(calls,3);
-  assert.equal((await runScheduledReports(env,'2026-12-01',render,send)).length,0);assert.equal(calls,3);
+  assert.equal((await runScheduledReports(env,'2026-12-01',send)).length,0);assert.equal(calls,3);
 });
 test('historical corrections are shown as reconciliation differences',()=>{
   const card=totalsCard('period','2026-11-16','2026-11-30',[{employeeName:'Анна',earned:11000,scheduled:10000,manual:0}]);
-  assert.match(renderCardSvg(card),/Расхождение учёта/);
+  assert.match(cardText(card),/Расхождение учёта/);
+});
+
+test('cron skips already sent shift and retries a failed immediate notification',async()=>{
+  const {env,sqlite}=setup();
+  env.TELEGRAM_BOT_TOKEN='test';env.TIPS_GROUP_CHAT_ID='-1001234567890';
+  sqlite.exec("INSERT INTO calculations VALUES('shift1','2026-12-01',1,100000,0,0,'Anna'); INSERT INTO payouts VALUES('shift1','Анна',1,92000);");
+  let calls=0;
+  const send=async(url,request)=>{calls++;assert.match(JSON.parse(request.body).text,/Анна/);return {ok:true,json:async()=>({ok:true})}};
+  const failed=await deliverReport(env,'shift-shift1',()=> 'Анна',async()=>{throw Error('offline')});
+  assert.equal(failed.status,'failed');
+  assert.equal((await runScheduledReports(env,'2026-12-02',send))[0].status,'sent');
+  assert.equal(calls,1);
+  assert.equal((await runScheduledReports(env,'2026-12-02',send)).length,0);
+  assert.equal(calls,1);
 });

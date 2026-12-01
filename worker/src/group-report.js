@@ -26,9 +26,11 @@ export function formatCalculationReport({
     'Вечер: ' + money(eveningKopecks),
     'Общая часть: ' + money(commonGross),
     '',
-    'Комиссия: ' + FEE_PERCENT + '% (коэффициент ×0,92)',
+    '🟡 Комиссия ' + FEE_PERCENT + '% — ' + money(totalKopecks - result.distributedKopecks) + ' (×0,92)',
+    '',
     'Общая часть после комиссии: ' + money(result.commonNetKopecks),
     'Утро + вечер после комиссии: ' + money(result.shiftNetKopecks),
+    '',
     'Коэффициент общей части: 1/' + commonCount + ' на каждого',
     'Коэффициент утра/вечера: 1/' + shiftCount + ' первым ' + shiftCount,
     '',
@@ -36,7 +38,6 @@ export function formatCalculationReport({
     ...result.payouts.map(p => '• ' + p.employeeName + ' — ' + money(p.amountKopecks)),
     '',
     'Всего начислено за смену: ' + money(result.distributedKopecks),
-    'Комиссия в рублях: ' + money(totalKopecks - result.distributedKopecks),
   ];
   return lines.join('\n');
 }
@@ -47,6 +48,18 @@ export function formatCalculationReport({
  * The group ID is a Worker secret, intentionally isolated between DEV/PROD.
  */
 
+export function reportEntities(text) {
+  const entities = [];
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('🟡 Комиссия ') || line.startsWith('Всего начислено за смену:')) {
+      entities.push({ type:'bold', offset, length:line.length });
+    }
+    offset += line.length + 1;
+  }
+  return entities;
+}
+
 export async function sendReportText(env, text, send = fetch) {
   const groupId = String(env.TIPS_GROUP_CHAT_ID || '').trim();
   if (!groupId) return {status:'not_configured'};
@@ -54,7 +67,7 @@ export async function sendReportText(env, text, send = fetch) {
   try {
     const response = await send('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
       method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({chat_id:groupId,text,disable_web_page_preview:true}),
+      body:JSON.stringify({chat_id:groupId,text,entities:reportEntities(text),disable_web_page_preview:true}),
       signal:AbortSignal.timeout(5000)
     });
     const data=await response.json();

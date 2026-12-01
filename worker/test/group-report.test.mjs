@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateDistribution } from '../src/calc.js';
-import { formatCalculationReport, notifyCalculationGroup } from '../src/group-report.js';
+import { formatCalculationReport, notifyCalculationGroup, reportEntities } from '../src/group-report.js';
 
 const detail = (overrides = {}) => {
   const totalKopecks = 540000;
@@ -101,4 +101,14 @@ test('untrusted non-group chat identifiers are rejected before network request',
     async()=>{calls++;});
   assert.equal(r.status, 'failed');
   assert.equal(calls,0);
+});
+
+test('commission is separated and emphasized with Telegram UTF-16 bold entities', () => {
+  const text = formatCalculationReport(detail());
+  const commission = text.split('\n').find(line => line.startsWith('🟡 Комиссия'));
+  assert.ok(commission);
+  assert.match(commission, /8% — /);
+  assert.ok(text.includes('\n\n'+commission+'\n\n'));
+  assert.ok(reportEntities(text).some(e => e.type==='bold' && text.slice(e.offset,e.offset+e.length)===commission));
+  assert.ok(text.includes(' — '));
 });

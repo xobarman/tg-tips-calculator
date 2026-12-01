@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827" />
   <title>Чаевые | Encore Café City</title>
   <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261201-calendar-open" />
+  <link rel="stylesheet" href="./styles.css?v=20261201-personal" />
   <style>
     .identity-card { box-shadow: none; padding: 14px 16px; }
     .identity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
@@ -55,6 +55,7 @@
         </svg>
         <span>История</span>
       </button>
+      <button class="tab" data-tab="personal"><span>Мой доход</span></button>
     </nav>
 
     <section id="calcTab">
@@ -131,6 +132,14 @@
         <button id="save" class="save-button" type="button">Сохранить расчёт</button>
         <div id="saveStatus" class="status"></div>
       </section>
+
+<section class="card" id="personalCashCard">
+  <div class="section-title">Личные наличные</div>
+  <div class="hint">Внесите свои наличные чаевые для учёта личного дохода. Только для вас.</div>
+  <div class="field"><label id="personalCashLabel" for="personalCash">Наличные за сегодня</label><input id="personalCash" inputmode="decimal" autocomplete="off" placeholder="0,00 ₽" disabled /></div>
+  <button id="personalCashSave" type="button" disabled>Сохранить наличные</button>
+  <div id="personalCashStatus" class="status"></div>
+</section>
     </section>
 
     <section id="historyTab" hidden>
@@ -228,18 +237,45 @@
       <section id="historyList"></section>
     </section>
 
-    <section id="telegramIdentityCard" class="card identity-card" hidden>
-      <div class="eyebrow">Доступ сотрудника</div>
-      <div class="identity-row">
-        <div>
-          <div class="hint" style="margin:0">Ваш Telegram ID</div>
-          <div id="telegramIdentityValue" class="identity-value">—</div>
-        </div>
-        <button id="copyTelegramId" class="secondary identity-copy" type="button">Копировать</button>
-      </div>
-      <div id="telegramIdentityHint" class="hint">Если доступ ещё не выдан — пришлите этот ID Александру.</div>
-    </section>
 
+<section id="personalTab" hidden>
+  <section class="card personal-card">
+    <div class="eyebrow">Личный кабинет</div>
+    <h2 id="personalName">Мой доход</h2>
+    <div class="range-nav personal-month-nav"><button id="personalPrev" class="secondary" type="button" aria-label="Предыдущий месяц">‹</button><strong id="personalMonth"></strong><button id="personalNext" class="secondary" type="button" aria-label="Следующий месяц">›</button></div>
+    <div id="personalStatus" class="status"></div>
+    <div id="personalContent" hidden>
+      <div class="eyebrow">Общий доход за месяц</div>
+      <div id="personalTotal" class="monthly-total">0,00 ₽</div>
+      <div class="personal-breakdown" id="personalBreakdown"></div>
+      <div id="personalEditFields" hidden>
+        <div class="field"><label for="personalEditCard">Безналичные чаевые, ₽</label><input id="personalEditCard" inputmode="decimal" /></div>
+        <div class="field"><label for="personalEditCash">Наличные чаевые, ₽</label><input id="personalEditCash" inputmode="decimal" /></div>
+        <div class="field"><label for="personalEditWage">Оплата за выходы, ₽</label><input id="personalEditWage" inputmode="decimal" /></div>
+        <div class="hint">Изменения только в личном учёте. Новые начисления продолжат прибавляться автоматически.</div>
+        <button id="personalCancel" type="button" class="secondary">Отмена</button>
+      </div>
+      <button id="personalEdit" class="secondary" type="button">Корректировать доход</button>
+      <button id="personalResetAdjustment" class="secondary" type="button" hidden>Вернуть автоматический расчёт</button>
+      <div class="personal-stats">
+        <div><small>Отработано смен</small><strong id="personalShifts">0</strong><small>4 666 ₽ за выход</small></div>
+        <div><small>Средний доход за смену</small><strong id="personalAverage">0 ₽</strong></div>
+      </div>
+    </div>
+  </section>
+  <section id="personalScheduleCard" class="card" hidden>
+    <div class="section-title">Мой график</div>
+    <div class="personal-mode"><button type="button" class="secondary" data-schedule="22">2/2</button><button type="button" class="secondary" data-schedule="52">5/2</button><button type="button" class="secondary" data-schedule="flex">Плавающий</button></div>
+    <button id="personalFactMode" type="button" class="secondary">Отметить фактический выход</button>
+    <div id="personalCalendarHint" class="hint"></div>
+    <div class="range-calendar">
+      <div class="range-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+      <div class="range-days personal-days" id="personalDays"></div>
+    </div>
+    <div class="personal-legend"><span><i class="plan"></i>Запланировано</span><span><i class="fact"></i>Отработано</span><span><i class="off"></i>Выходной</span></div>
+    <div class="personal-stats"><div><small>Смен по плану (с фактом)</small><strong id="personalPlanned">0</strong></div><div><small>Оплата выходов по плану</small><strong id="personalForecast">0 ₽</strong></div></div>
+  </section>
+</section>
     <section id="devNotice" class="card dev-notice" hidden>
       <div class="dev-badge">DEV</div>
       <div>
@@ -249,39 +285,9 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js?v=20261201-calendar-open"></script>
+  <script type="module" src="./app.js?v=20261201-personal"></script>
   <script type="module" src="./audit-ui.js"></script>
   <script type="module" src="./staff-access-ui.js"></script>
-  <script>
-    (async () => {
-      const card = document.getElementById('telegramIdentityCard');
-      const value = document.getElementById('telegramIdentityValue');
-      const copy = document.getElementById('copyTelegramId');
-      const tg = window.Telegram?.WebApp;
-      if (!card || !value || !tg?.initData || location.hostname !== 'tg-tips-calculator.xobarman.workers.dev') return;
 
-      try {
-        const response = await fetch('/api/whoami', {
-          headers: { 'X-Telegram-Init-Data': tg.initData },
-        });
-        if (!response.ok) return;
-        const user = await response.json();
-        value.textContent = String(user.id || '—');
-        card.hidden = false;
-
-        copy?.addEventListener('click', async () => {
-          const id = String(user.id || '');
-          if (!id) return;
-          try {
-            await navigator.clipboard.writeText(id);
-            copy.textContent = 'Скопировано';
-            setTimeout(() => { copy.textContent = 'Копировать'; }, 1400);
-          } catch {
-            window.prompt('Скопируйте Telegram ID', id);
-          }
-        });
-      } catch {}
-    })();
-  </script>
 </body>
 </html>

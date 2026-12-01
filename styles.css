@@ -453,3 +453,30 @@ button:disabled { opacity: .47; cursor: default; transform: none; }
 .range-days button.today {outline:1px solid #38bdf8;outline-offset:-1px}
 .range-halves {display:grid;grid-template-columns:1fr 1.5fr;gap:6px;margin-top:12px}
 .range-halves button {font-size:12px;padding:6px;min-height:40px}
+
+.tabs:has([data-tab="personal"]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabs:has([data-tab="personal"]) .tab {flex:1;min-width:0;padding:10px 4px;gap:5px;font-size:13px}
+.personal-card h2 {margin-top:5px}
+.personal-month-nav {margin:14px 0}
+.personal-income-row {display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(148,163,184,.2);font-size:14px}
+.personal-income-row i,.personal-legend i {width:9px;height:9px;display:inline-block;border-radius:4px;flex-shrink:0}
+.personal-income-row strong {white-space:nowrap;font-variant-numeric:tabular-nums}
+.personal-adjustment-note {display:block;opacity:.7;padding:3px 0 6px 17px}
+.personal-card button,.personal-mode button {margin-top:8px}
+.personal-stats {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.personal-stats>div {border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:12px;min-width:0}
+.personal-stats small,.personal-stats strong {display:block}
+.personal-stats small {font-size:12px;opacity:.75}
+.personal-stats strong {font-size:20px;margin:6px 0;overflow-wrap:anywhere}
+.personal-mode {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.personal-mode button {min-width:0;font-size:13px;padding:8px 3px}
+.personal-mode button.selected {background:#149bdb;color:#fff}
+.personal-days button.planned {background:#149bdb;color:#fff}
+.personal-days button.worked {background:#059669;color:#fff}
+.personal-legend {display:flex;flex-wrap:wrap;gap:9px;font-size:11px}
+.personal-legend span {display:flex;gap:5px;align-items:center}
+.personal-legend .plan {background:#149bdb}.personal-legend .fact {background:#059669}.personal-legend .off {background:#94a3b8}
+
+.personal-income-bar {display:flex;overflow:hidden;border-radius:20px;height:8px;margin:12px 0 2px}
+.personal-income-bar i {display:block;height:100%}
+#personalTab[aria-busy='true'] button {pointer-events:none;opacity:.65}

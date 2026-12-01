@@ -449,11 +449,124 @@ async function showDevIdentity() {
   $('devIdentity').textContent = `${label}${user.isOwner ? ' · владелец' : ''} · Telegram ID: ${user.id}`;
 }
 
+
+let personalMonth=businessTodayIso().slice(0,7), personalData=null, personalRequest=0, personalBusy=false, personalEditing=false, personalFact=false, personalCashDirty=false, personalCashRequest=0;
+function personalMonthLabel(month){return new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z'));}
+function personalPost(action,body){return api('/api/personal/'+action,{method:'POST',body:JSON.stringify(body)});}
+async function loadPersonalCash(){
+  const req=++personalCashRequest;
+  try{
+    const today=businessTodayIso(),data=await api('/api/personal?month='+today.slice(0,7));
+    if(req!==personalCashRequest)return;
+    $('personalCashLabel').textContent='Наличные за '+dateLabel(data.today);
+    if(!personalCashDirty)$('personalCash').value=String((data.days.find(x=>x.date===data.today)?.cashKopecks||0)/100);
+    $('personalCash').disabled=false;$('personalCashSave').disabled=false;
+  }catch(e){if(req===personalCashRequest){$('personalCash').disabled=true;$('personalCashSave').disabled=true;setStatus($('personalCashStatus'),e.message,'bad');}}
+}
+async function savePersonalCash(){
+  const amount=parseMoneyToKopecks($('personalCash').value);
+  if(!Number.isSafeInteger(amount)||amount<0)return setStatus($('personalCashStatus'),'Введите корректную сумму.','bad');
+  $('personalCashSave').disabled=true;$('personalCash').disabled=true;
+  try{await personalPost('cash',{date:businessTodayIso(),amountKopecks:amount});personalCashDirty=false;setStatus($('personalCashStatus'),'Наличные сохранены в личном кабинете.','ok');if(!$('personalTab').hidden)await loadPersonal();}
+  catch(e){setStatus($('personalCashStatus'),e.message,'bad');}
+  finally{$('personalCashSave').disabled=false;$('personalCash').disabled=false;}
+}
+async function loadPersonal(){
+  const req=++personalRequest,month=personalMonth;
+  $('personalTab').setAttribute('aria-busy','true');
+  $('personalMonth').textContent=personalMonthLabel(month);
+  $('personalContent').hidden=true;$('personalScheduleCard').hidden=true;
+  setStatus($('personalStatus'),'Загружаю…');
+  try{
+    const d=await api('/api/personal?month='+month);
+    if(req!==personalRequest)return;
+    personalData=d;personalEditing=false;renderPersonal();
+    $('personalContent').hidden=false;$('personalScheduleCard').hidden=false;setStatus($('personalStatus'),'');
+  }catch(e){if(req===personalRequest){personalData=null;setStatus($('personalStatus'),e.message,'bad');}}
+  finally{if(req===personalRequest&&!personalBusy)$('personalTab').setAttribute('aria-busy','false');}
+}
+function personalEditMode(on){
+  personalEditing=on;$('personalEditFields').hidden=!on;$('personalEdit').textContent=on?'Сохранить корректировку':'Корректировать доход';
+  if(on&&personalData){for(const [id,k] of [['personalEditCard','card'],['personalEditCash','cash'],['personalEditWage','wage']])$(id).value=String(personalData.income[k]/100);}
+}
+function renderPersonal(){
+  const d=personalData;if(!d)return;
+  $('personalName').textContent=d.name;$('personalTotal').textContent=moneyKopecks(d.total);
+  const rows=[['card','Безналичные чаевые','#209ee4'],['cash','Наличные чаевые','#10b981'],['wage','Оплата за выходы','#8b5cf6']];
+  const root=$('personalBreakdown');root.replaceChildren();
+  const positive=rows.reduce((n,[k])=>n+Math.max(0,d.income[k]),0);
+  if(positive){const bar=document.createElement('div');bar.className='personal-income-bar';for(const [k,,color] of rows){const segment=document.createElement('i');segment.style.background=color;segment.style.width=(Math.max(0,d.income[k])/positive*100)+'%';bar.append(segment);}root.append(bar);}
+  for(const [key,label,color] of rows){
+    const row=document.createElement('div');row.className='personal-income-row';
+    const dot=document.createElement('i');dot.style.background=color;
+    const span=document.createElement('span');span.textContent=label;
+    const value=document.createElement('strong');value.textContent=moneyKopecks(d.income[key]);
+    row.append(dot,span,value);root.append(row);
+    if(d.adjustments[key]){const note=document.createElement('small');note.className='personal-adjustment-note';note.textContent='Корректировка: '+moneyKopecks(d.adjustments[key]);root.append(note);}
+  }
+  $('personalShifts').textContent=String(d.shifts);$('personalAverage').textContent=d.shifts?moneyKopecks(Math.round(d.total/d.shifts)):'—';
+  $('personalPlanned').textContent=String(d.planned);$('personalForecast').textContent=moneyKopecks(d.planned*d.rate);
+  $('personalResetAdjustment').hidden=!Object.values(d.adjustments).some(Boolean);
+  personalEditMode(false);
+  renderPersonalDays();
+}
+function renderPersonalDays(){
+  const d=personalData;if(!d)return;
+  document.querySelectorAll('[data-schedule]').forEach(b=>b.classList.toggle('selected',b.dataset.schedule===d.schedule.mode));
+  $('personalFactMode').textContent=personalFact?'Закончить отметку выходов':'Отметить фактический выход';
+  $('personalCalendarHint').textContent=personalFact?'Нажмите на прошедшую дату, чтобы отметить или снять личный факт выхода.':d.schedule.mode==='flex'?'Нажимайте на даты, чтобы назначить рабочие дни.':'Выберите первый рабочий день цикла. График продолжится в следующих месяцах.';
+  const root=$('personalDays');root.replaceChildren();
+  const offset=(new Date(d.month+'-01T00:00:00Z').getUTCDay()+6)%7;
+  for(let i=0;i<offset;i++)root.append(document.createElement('span'));
+  for(const day of d.days){
+    const b=document.createElement('button');b.type='button';b.textContent=String(Number(day.date.slice(-2)));b.dataset.date=day.date;
+    b.classList.toggle('worked',day.worked);b.classList.toggle('planned',day.planned&&!day.worked);b.classList.toggle('today',day.date===d.today);
+    b.setAttribute('aria-label',dateLabel(day.date)+(day.worked?' отработано':day.planned?' запланировано':' выходной'));
+    b.disabled=personalFact&&day.date>d.today;
+    b.addEventListener('click',()=>personalChooseDay(day));root.append(b);
+  }
+}
+async function personalMutation(action,body){
+  if(personalBusy||$('personalTab').getAttribute('aria-busy')==='true')return;
+  personalBusy=true;$('personalTab').setAttribute('aria-busy','true');setStatus($('personalStatus'),'Сохраняю…');
+  try{await personalPost(action,body);await loadPersonal();}
+  catch(e){setStatus($('personalStatus'),e.message,'bad');}
+  finally{personalBusy=false;$('personalTab').setAttribute('aria-busy','false');}
+}
+function personalChooseDay(day){
+  if(personalFact)return personalMutation('day',{date:day.date,field:'worked',value:!day.worked});
+  if(personalData.schedule.mode==='flex')return personalMutation('day',{date:day.date,field:'planned',value:!day.planned});
+  return personalMutation('schedule',{mode:personalData.schedule.mode,anchorDate:day.date});
+}
+function movePersonalMonth(delta){
+  if(personalBusy||$('personalTab').getAttribute('aria-busy')==='true')return;
+  const d=new Date(personalMonth+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);personalMonth=isoUtcDate(d).slice(0,7);loadPersonal();
+}
+$('personalCash').addEventListener('input',()=>{personalCashDirty=true;});
+$('personalCashSave').addEventListener('click',savePersonalCash);
+$('personalPrev').addEventListener('click',()=>movePersonalMonth(-1));
+$('personalNext').addEventListener('click',()=>movePersonalMonth(1));
+$('personalEdit').addEventListener('click',()=>{
+  if(!personalData||personalBusy)return;
+  if(!personalEditing)return personalEditMode(true);
+  const d=personalData,delta={};
+  for(const [id,k] of [['personalEditCard','card'],['personalEditCash','cash'],['personalEditWage','wage']]){
+    const amount=parseMoneyToKopecks($(id).value);if(!Number.isSafeInteger(amount))return setStatus($('personalStatus'),'Некорректная сумма.','bad');
+    delta[k]=amount-d.base[k];
+  }
+  personalMutation('adjust',{month:d.month,delta});
+});
+$('personalCancel').addEventListener('click',()=>personalEditMode(false));
+$('personalResetAdjustment').addEventListener('click',()=>{if(personalData)personalMutation('adjust',{month:personalData.month,delta:{card:0,cash:0,wage:0}});});
+$('personalFactMode').addEventListener('click',()=>{personalFact=!personalFact;renderPersonalDays();});
+document.querySelectorAll('[data-schedule]').forEach(b=>b.addEventListener('click',()=>{if(personalData)personalMutation('schedule',{mode:b.dataset.schedule,anchorDate:personalData.schedule.anchorDate});}));
+
 function openTab(name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  $('calcTab').hidden = name !== 'calc'; $('historyTab').hidden = name !== 'history';
+  $('calcTab').hidden = name !== 'calc'; $('historyTab').hidden = name !== 'history'; $('personalTab').hidden = name !== 'personal';
+  if (name === 'personal' && API_BASE) loadPersonal();
   if (name === 'history' && API_BASE) loadHistory();
-  if (name === 'calc' && API_BASE) loadMonthlyCounter();
+  if (name === 'calc' && API_BASE) {loadMonthlyCounter();loadPersonalCash();}
 }
 
 populateSelect($('employee1'));
@@ -498,12 +611,12 @@ document.addEventListener('visibilitychange', async () => {
   if(!currentUser?.canCorrect && $('businessDate').value!==today) {
     $('businessDate').value=today; $('businessDate').min=today; $('businessDate').max=today; reset();
   }
-  await Promise.allSettled([loadDayStatus(),loadMonthlyCounter()]);
+  await Promise.allSettled([loadDayStatus(),loadMonthlyCounter(),...(!$('personalTab').hidden?[loadPersonal()]:[loadPersonalCash()])]);
 });
 ['total', 'morning', 'evening'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); }));
 if (!API_BASE) $('devNotice').hidden = false;
 
 (async () => {
   await loadIdentity();
-  await Promise.allSettled([showDevIdentity(), loadDayStatus(), loadMonthlyCounter()]);
+  await Promise.allSettled([showDevIdentity(), loadDayStatus(), loadMonthlyCounter(),loadPersonalCash()]);
 })();

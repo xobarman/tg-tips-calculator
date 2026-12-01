@@ -1,3 +1,4 @@
+import { personalRoute } from './personal-income.js';
 import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
 import { auditHistory } from './audit-history.js';
 import { deliverReport, formatCalculationReport } from './group-report.js';
@@ -524,6 +525,7 @@ export default {
       }
 
       const user = await authenticate(request, env);
+      if (url.pathname === '/api/personal' || url.pathname.startsWith('/api/personal/')) return json(await personalRoute(request,env,user,isOwner(user,env),businessDateNow()),200,{...cors,'Cache-Control':'no-store'});
       // Lazy reconciliation also closes periods if a scheduled trigger was delayed.
       if (['/api/summary', '/api/period-balance', '/api/payments', '/api/calculations'].includes(url.pathname)) {
         await settleClosedPeriods(env);
@@ -540,7 +542,7 @@ export default {
       if (url.pathname === '/api/staff-access' && request.method === 'POST') return json(await updateStaffAccess(request, env, user), 200, cors);
       return json({ error: 'not_found' }, 404, cors);
     } catch (error) {
-      const status = error instanceof ApiError ? error.status : 400;
+      const status = error instanceof ApiError ? error.status : (error?.status===403||error?.status===404?error.status:400);
       const message = error instanceof Error ? error.message : 'Ошибка сервера';
       return json({ error: message }, status, cors);
     }

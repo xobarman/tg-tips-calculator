@@ -115,6 +115,7 @@ jobs:
           [triggers]
           crons = ["5 21 * * *"]
 
+
           [assets]
           directory = "../dist-dev"
           run_worker_first = ["/api/*"]
@@ -152,3 +153,9 @@ jobs:
           else
             echo "OWNER_TELEGRAM_USER_ID is not configured yet; owner-only actions stay fail-closed."
           fi
+
+      - name: Verify configured production Telegram group (read-only)
+        env:
+          TIPS_GROUP_CHAT_ID: ${{ secrets.TIPS_GROUP_CHAT_ID }}
+        working-directory: worker
+        run: node src/check-report-group.js

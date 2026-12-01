@@ -1,8 +1,10 @@
+import { runScheduledReports } from './scheduled-reports.js';
+const renderReport = async card => (await import('./report-png-worker.js')).renderWorkerPng(card);
 import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
 import { auditHistory } from './audit-history.js';
 import { notifyCalculationGroup } from './group-report.js';
 import { canCreateCalculationForDate } from './day-access.js';
-import { closedPeriodsBefore, FIRST_AUTO_PERIOD_START, periodOutstandingKopecks } from './accruals.js';
+import { accrualPeriod, closedPeriodsBefore, FIRST_AUTO_PERIOD_START, periodOutstandingKopecks } from './accruals.js';
 import { STAFF_ACCESS_NAMES, listStaffAccess, resolveStaffAccess, saveStaffAccess, validateTelegramId } from './staff-access.js';
 
 const encoder = new TextEncoder();
@@ -259,7 +261,7 @@ async function saveCalculation(request, env, user) {
     morningKopecks,
     eveningKopecks,
     result,
-  });
+  }, fetch, renderReport);
   return { id, businessDate, replaced: Boolean(existing), ...result, groupNotification };
 }
 
@@ -316,10 +318,11 @@ async function summary(url, env) {
     GROUP BY employee_name
     ORDER BY employee_name`).bind(from, to, from, to).all()).results || [];
 
+  const openBalances = new Map((await periodBalance(url, env)).items.map(item => [item.employeeName, item.dueKopecks]));
   return rows.map(r => {
     const distributedKopecks = Number(r.distributed_kopecks || 0);
     const paidKopecks = Number(r.paid_kopecks || 0);
-    const dueKopecks = distributedKopecks - paidKopecks;
+    const dueKopecks = openBalances.get(r.employee_name) || 0;
     return {
       employeeName: r.employee_name,
       distributedKopecks,
@@ -333,57 +336,50 @@ async function summary(url, env) {
 
 
 /**
- * Debt for tips earned in [from,to] outstanding AS OF today.
- * Payments are used to settle older earning periods before newer ones.
- * 'paidKopecks' is separate: payments whose transaction dates are [from,to].
- * This endpoint intentionally does not change /api/summary or the original
- * single monthly balance card.
+ * Independent half-months: closed periods have no outstanding balance.
+ * paidKopecks reports transaction dates in the selected interval.
  */
-async function periodBalance(url, env) {
+export async function periodBalance(url, env, asOf = businessDateNow()) {
   const from = parseDate(url.searchParams.get('from'));
   const to = parseDate(url.searchParams.get('to'));
   if (from > to) throw new ApiError(400, 'Начальная дата не может быть позже конечной.');
-  const asOf = businessDateNow();
-  const effectiveTo = to < asOf ? to : asOf;
+  const current = accrualPeriod(asOf);
+  const selectedFrom = from > current.from ? from : current.from;
+  const selectedTo = to < asOf ? to : asOf;
+  const overlaps = selectedFrom <= selectedTo;
+  // Only the open half-month can carry debt. Historical paid amounts are
+  // still shown by their transaction dates; old periods cannot consume new tips.
   const rows = (await env.DB.prepare(`WITH ledger AS (
     SELECT p.employee_name, c.business_date, p.amount_kopecks AS earned, 0 AS paid
     FROM payouts p JOIN calculations c ON c.id = p.calculation_id
-    WHERE c.is_active = 1 AND c.business_date <= ?
+    WHERE c.is_active = 1 AND c.business_date BETWEEN ? AND ?
     UNION ALL
     SELECT employee_name, business_date, 0 AS earned, amount_kopecks AS paid
     FROM payments WHERE business_date <= ?
   )
   SELECT employee_name,
-    COALESCE(SUM(CASE WHEN business_date < ? THEN earned ELSE 0 END), 0) AS earned_before,
+    COALESCE(SUM(CASE WHEN business_date >= ? AND business_date < ? THEN earned ELSE 0 END), 0) AS earned_before,
     COALESCE(SUM(CASE WHEN business_date BETWEEN ? AND ? THEN earned ELSE 0 END), 0) AS earned_period,
-    COALESCE(SUM(paid), 0) AS paid_all,
+    COALESCE(SUM(CASE WHEN business_date >= ? THEN paid ELSE 0 END), 0) AS paid_open,
     COALESCE(SUM(CASE WHEN business_date BETWEEN ? AND ? THEN paid ELSE 0 END), 0) AS paid_period
   FROM ledger GROUP BY employee_name`)
-    .bind(asOf, asOf, from, from, effectiveTo, from, effectiveTo).all()).results || [];
-
-  const byName = new Map(rows.map(row => {
-    const earnedBefore = Number(row.earned_before || 0);
-    const earnedPeriod = Number(row.earned_period || 0);
-    const paidAll = Number(row.paid_all || 0);
-    return [row.employee_name, {
-      employeeName: row.employee_name,
-      paidKopecks: Number(row.paid_period || 0),
-      dueKopecks: periodOutstandingKopecks(earnedBefore, earnedPeriod, paidAll),
-    }];
-  }));
-  return {
-    from, to, asOf,
+    .bind(current.from, asOf, asOf, current.from, selectedFrom, selectedFrom, selectedTo, current.from, from, selectedTo).all()).results || [];
+  const byName = new Map(rows.map(row => [row.employee_name, {
+    employeeName: row.employee_name,
+    paidKopecks: Number(row.paid_period || 0),
+    dueKopecks: overlaps ? periodOutstandingKopecks(Number(row.earned_before || 0),
+      Number(row.earned_period || 0), Number(row.paid_open || 0)) : 0,
+  }]));
+  return { from, to, asOf, openPeriod: current,
     items: EMPLOYEES.map(employeeName => byName.get(employeeName) ||
-      { employeeName, paidKopecks: 0, dueKopecks: 0 }),
-  };
+      { employeeName, paidKopecks: 0, dueKopecks: 0 }) };
 }
 
 async function employeeOutstanding(env, employeeName) {
-  const row = await env.DB.prepare(`SELECT
-    COALESCE((SELECT SUM(p.amount_kopecks) FROM payouts p JOIN calculations c ON c.id=p.calculation_id WHERE c.is_active=1 AND p.employee_name=?),0) AS distributed_kopecks,
-    COALESCE((SELECT SUM(amount_kopecks) FROM payments WHERE employee_name=?),0) AS paid_kopecks`)
-    .bind(employeeName,employeeName).first();
-  return Number(row?.distributed_kopecks||0)-Number(row?.paid_kopecks||0);
+  const today = businessDateNow();
+  const period = accrualPeriod(today);
+  const url = new URL('https://internal/api/period-balance?from=' + period.from + '&to=' + today);
+  return (await periodBalance(url, env, today)).items.find(row => row.employeeName === employeeName)?.dueKopecks || 0;
 }
 
 const AUTO_SETTLEMENT_ACTOR = 'AUTO_BANK_SCHEDULE';
@@ -398,6 +394,7 @@ export async function settleClosedPeriods(env, today = businessDateNow()) {
     ).bind(closeDate).first();
     if (alreadyClosed) continue;
 
+    const periodStart = closeDate === '2026-10-31' ? FIRST_AUTO_PERIOD_START : accrualPeriod(closeDate).from;
     const statements = EMPLOYEES.map((employeeName, index) => env.DB.prepare(`
       INSERT OR IGNORE INTO payments
         (id, business_date, employee_name, amount_kopecks, created_by_telegram_id, created_by_name)
@@ -416,8 +413,8 @@ export async function settleClosedPeriods(env, today = businessDateNow()) {
     `).bind(
       `auto-${closeDate}-${index + 1}`, closeDate, employeeName,
       AUTO_SETTLEMENT_ACTOR, AUTO_SETTLEMENT_LABEL,
-      FIRST_AUTO_PERIOD_START, closeDate, employeeName,
-      FIRST_AUTO_PERIOD_START, closeDate, employeeName
+      periodStart, closeDate, employeeName,
+      periodStart, closeDate, employeeName
     ));
 
     statements.push(env.DB.prepare(
@@ -432,6 +429,7 @@ async function savePayment(request, env, user) {
   const body = await request.json();
   const businessDate = parseDate(body.businessDate);
   if (businessDate > businessDateNow()) throw new ApiError(400, 'Нельзя записать выплату будущей датой.');
+  if (businessDate < accrualPeriod(businessDateNow()).from) throw new ApiError(400, 'Расчётный период уже закрыт. Исторические выплаты не изменяются.');
   const employeeName = String(body.employeeName || '');
   if (!EMPLOYEES.includes(employeeName)) throw new ApiError(400, 'Неизвестный сотрудник.');
   const amountKopecks = parseKopecks(body.amountKopecks, 'Выплата', { positive: true });
@@ -496,7 +494,11 @@ async function updateStaffAccess(request, env, user) {
 
 export default {
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(settleClosedPeriods(env));
+    ctx.waitUntil((async () => {
+      const today = businessDateNow();
+      await settleClosedPeriods(env,today);
+      await runScheduledReports(env,today,renderReport);
+    })());
   },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);

@@ -1,3 +1,4 @@
+import { shiftCard } from './report-card.js';
 import { FEE_PERCENT } from './calc.js';
 
 const formatter = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -46,7 +47,8 @@ export function formatCalculationReport({
  * delivery must NEVER roll back tips or make the owner re-save the day.
  * The group ID is a Worker secret, intentionally isolated between DEV/PROD.
  */
-export async function notifyCalculationGroup(env, details, send = fetch) {
+export async function notifyCalculationGroup(env, details, send = fetch, render) {
+  if (render) return sendReportCard(env, shiftCard(details), render, send);
   const groupId = String(env.TIPS_GROUP_CHAT_ID || '').trim();
   if (!groupId) return { status: 'not_configured' };
   if (!/^-\d{5,20}$/.test(groupId) || !env.TELEGRAM_BOT_TOKEN) {
@@ -69,4 +71,23 @@ export async function notifyCalculationGroup(env, details, send = fetch) {
   } catch {
     return { status: 'failed' };
   }
+}
+
+export async function sendReportCard(env, card, render, send = fetch) {
+  const groupId = String(env.TIPS_GROUP_CHAT_ID || '').trim();
+  if (!groupId) return {status:'not_configured'};
+  if (!/^-\d{5,20}$/.test(groupId) || !env.TELEGRAM_BOT_TOKEN) return {status:'failed'};
+  let png;
+  try { png=await render(card); } catch { return {status:'failed'}; }
+  try {
+    const form=new FormData();
+    form.set('chat_id',groupId);
+    form.set('caption',card.title+' · '+card.subtitle);
+    form.set('photo',new Blob([png],{type:'image/png'}),'nvk-tips.png');
+    const response=await send('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendPhoto',{
+      method:'POST',body:form,signal:AbortSignal.timeout(10000)
+    });
+    const data=await response.json();
+    return {status:response.ok&&data?.ok===true?'sent':'failed'};
+  } catch {return {status:'failed'};}
 }

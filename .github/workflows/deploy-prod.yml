@@ -121,7 +121,12 @@ jobs:
           ALLOWED_TELEGRAM_USER_IDS = "$EFFECTIVE_ALLOWED_TELEGRAM_USER_IDS"
 
           [triggers]
-          crons = ["5 21 * * *"]
+          crons = ["5 21 * * *", "20 21 * * *"]
+
+          [[rules]]
+          type = "Data"
+          globs = ["**/*.ttf"]
+          fallthrough = true
 
           [assets]
           directory = "../dist-prod"

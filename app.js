@@ -8,7 +8,7 @@ const query = new URLSearchParams(location.search);
 if (query.get('api')) localStorage.setItem('tipsApiBase', query.get('api').replace(/\/$/, ''));
 const storedApiBase = localStorage.getItem('tipsApiBase') || '';
 const cloudflareSameOriginApi = location.hostname.endsWith('.workers.dev') ? location.origin : '';
-const API_BASE = storedApiBase || cloudflareSameOriginApi;
+const API_BASE = cloudflareSameOriginApi || storedApiBase;
 let lastCalculation = null;
 let currentUser = null;
 let currentDayStatus = null;
@@ -71,11 +71,19 @@ function refreshDisabledOptions() {
   });
 }
 
-function showError(message) { $('error').textContent = message; $('error').style.display = 'block'; $('results').style.display = 'none'; }
+function invalidatePreview() {
+  lastCalculation = null;
+  $('results').style.display = 'none';
+  $('save').disabled = true;
+  setStatus($('saveStatus'), '');
+}
+
+function showError(message) { lastCalculation = null; $('save').disabled = true; $('error').textContent = message; $('error').style.display = 'block'; $('results').style.display = 'none'; }
 function clearError() { $('error').style.display = 'none'; $('error').textContent = ''; }
 function setStatus(el, text, kind = '') { el.textContent = text; el.className = `status ${kind}`; }
 
 function calculate() {
+  invalidatePreview();
   clearError();
   const total = parseMoneyToKopecks($('total').value);
   const morning = parseMoneyToKopecks($('morning').value);
@@ -223,7 +231,7 @@ async function loadMonthlyCounter() {
     const due = summary.items.reduce((sum, item) => sum + item.dueKopecks, 0);
     $('monthlyTotal').textContent = moneyKopecks(due);
     $('monthlyCaption').textContent = summary.items.length
-      ? `Распределено ${moneyKopecks(distributed)} · выплачено ${moneyKopecks(paid)}`
+      ? `За месяц: распределено ${moneyKopecks(distributed)} · в выплатах ${moneyKopecks(paid)}`
       : 'Новый месяц начался — сохранённых расчётов пока нет.';
 
     $('monthlyPeople').innerHTML = summary.items.map(item =>
@@ -237,6 +245,8 @@ async function loadMonthlyCounter() {
 
 async function saveCalculation() {
   if (!lastCalculation) return;
+  const snapshot = lastCalculation;
+  if (snapshot.businessDate !== $('businessDate').value) return invalidatePreview();
   const replacing = Boolean(currentDayStatus?.hasCalculation);
   if (replacing && !currentDayStatus?.canReplace) {
     return setStatus($('saveStatus'), 'У тебя нет права исправлять сохранённый расчёт за эту дату.', 'bad');
@@ -248,11 +258,19 @@ async function saveCalculation() {
     const ok = await confirmAction('Заменить сохранённый расчёт за выбранный день? Старый вариант останется только в техническом журнале и перестанет влиять на суммы.');
     if (!ok) return;
   }
+  if (snapshot !== lastCalculation) return;
 
   $('save').disabled = true;
   setStatus($('saveStatus'), replacing ? 'Сохраняю исправление…' : 'Сохраняю…');
   try {
-    const saved = await api('/api/calculations', { method: 'POST', body: JSON.stringify({ ...lastCalculation, replace: replacing }) });
+    const saved = await api('/api/calculations', { method: 'POST', body: JSON.stringify({ ...snapshot, replace: replacing }) });
+    // Display the authoritative result from D1's successful server response.
+    if (snapshot === lastCalculation) {
+      $('resultLines').innerHTML = saved.payouts.map(p => `<div class="result-line"><span class="name">${p.employeeName}</span><span class="amount">${moneyKopecks(p.amountKopecks)}</span></div>`).join('');
+      $('commonNet').textContent = moneyKopecks(saved.commonNetKopecks);
+      $('shiftNet').textContent = moneyKopecks(saved.shiftNetKopecks);
+      $('distributed').textContent = moneyKopecks(saved.distributedKopecks);
+    }
     const notice = saved.groupNotification?.status;
     const baseMessage = replacing ? 'Исправленный расчёт сохранён.' : 'Сохранено в историю.';
     setStatus($('saveStatus'), notice === 'failed'
@@ -261,7 +279,7 @@ async function saveCalculation() {
         ? baseMessage + ' Отчёт отправлен в Telegram-группу.'
         : baseMessage, notice === 'failed' ? 'owner' : 'ok');
     tg?.HapticFeedback?.notificationOccurred('success');
-    await Promise.all([loadDayStatus(), loadMonthlyCounter()]);
+    await Promise.all([loadDayStatus(), loadMonthlyCounter(), loadHistory()]);
   } catch (e) {
     setStatus($('saveStatus'), e.message, 'bad');
     await loadDayStatus().catch(() => {});
@@ -284,7 +302,7 @@ function setPeriod(kind) {
 }
 
 function renderSummary(items, asOf) {
-  $('periodSummaryHint').textContent = `Долг на ${asOf.split('-').reverse().join('.')} · выплаты по датам выбранного периода`;
+  $('periodSummaryHint').textContent = `Остаток открытого периода на ${asOf.split('-').reverse().join('.')} · выплаты по датам выбранного периода`;
   $('summaryLines').innerHTML = items.length ? items.map(i =>
     `<div class="summary-line period-balance-line">
       <div class="period-balance-person"><strong>${i.employeeName}</strong><small>Выплачено: ${moneyKopecks(i.paidKopecks)}</small></div>
@@ -301,7 +319,12 @@ function renderPaymentHistory(items) {
   ).join('');
 }
 
+let historyRequest = 0;
 async function loadHistory() {
+  const requestId = ++historyRequest;
+  $('summaryCard').hidden = true;
+  $('paymentHistoryCard').hidden = true;
+  $('historyList').innerHTML = '';
   if (!API_BASE) return setStatus($('historyStatus'), 'История появится после подключения Cloudflare Worker.', 'bad');
   const from = $('fromDate').value, to = $('toDate').value, employee = $('employeeFilter').value;
   setStatus($('historyStatus'), 'Загружаю…');
@@ -311,11 +334,12 @@ async function loadHistory() {
       api(`/api/period-balance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
       api(`/api/payments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     ]);
+    if (requestId !== historyRequest) return;
     renderSummary(summary.items.filter(item => !employee || item.employeeName === employee), summary.asOf);
     renderPaymentHistory(paymentHistory.items.filter(item => !employee || item.employeeName === employee));
     $('historyList').innerHTML = history.items.length ? history.items.map(item => `<article class="card history-card"><h3>${item.businessDate}</h3><div class="history-meta">Итог ${moneyKopecks(item.totalKopecks)} · сохранил ${item.createdByName || 'Telegram'}</div>${item.payouts.map(p => `<div class="result-line"><span>${p.employeeName}</span><b>${moneyKopecks(p.amountKopecks)}</b></div>`).join('')}</article>`).join('') : '<section class="card"><div class="status">За этот период записей нет.</div></section>';
     setStatus($('historyStatus'), '');
-  } catch (e) { setStatus($('historyStatus'), e.message, 'bad'); }
+  } catch (e) { if (requestId === historyRequest) setStatus($('historyStatus'), e.message, 'bad'); }
 }
 
 async function savePayment() {
@@ -390,7 +414,8 @@ populateSelect($('employee2'), { allowBlank: true, blankLabel: '⬜ Нет вт�
 populateSelect($('employee3'), { allowBlank: true, blankLabel: '⬜ Нет третьего' });
 populateSelect($('employeeFilter'), { allLabel: 'Все сотрудники' });
 populateSelect($('paymentEmployee'));
-[$('employee1'), $('employee2'), $('employee3')].forEach(s => s.addEventListener('change', refreshDisabledOptions));
+[$('employee1'), $('employee2'), $('employee3')].forEach(s => s.addEventListener('change', () => { refreshDisabledOptions(); invalidatePreview(); }));
+['total','morning','evening'].forEach(id => $(id).addEventListener('input', invalidatePreview));
 refreshDisabledOptions();
 const initialToday = businessTodayIso();
 $('businessDate').value = initialToday;
@@ -412,7 +437,8 @@ $('businessDate').addEventListener('change', async () => {
   await loadDayStatus({ prefill: true });
 });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
-document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => setPeriod(b.dataset.period)));
+document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => { setPeriod(b.dataset.period); loadHistory(); }));
+['fromDate','toDate','employeeFilter'].forEach(id => $(id).addEventListener('change', () => { ++historyRequest; $('summaryCard').hidden = true; $('paymentHistoryCard').hidden = true; $('historyList').innerHTML = ''; }));
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState!=='visible') return;
   const today=businessTodayIso();

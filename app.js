@@ -286,19 +286,66 @@ async function saveCalculation() {
   }
 }
 
-function setPeriod(kind) {
-  if (kind === 'month' || kind === 'prev-month') {
-    const period = monthBounds(kind === 'prev-month' ? -1 : 0);
-    $('fromDate').value = period.from;
-    $('toDate').value = period.to;
-    return;
+let rangeMonth = null;
+let rangeAnchor = null;
+let periodMode = 'half';
+let lastPeriodDay = businessTodayIso();
+function dateLabel(iso) { return iso.split('-').reverse().join('.'); }
+function halfBounds(year, month, second) {
+  return {from:isoUtcDate(new Date(Date.UTC(year,month-1,second?16:1))),
+    to:isoUtcDate(new Date(Date.UTC(year,month-1,second?new Date(Date.UTC(year,month,0)).getUTCDate():15)))};
+}
+function applyRange(from,to,mode='custom',reload=true) {
+  $('fromDate').value=from; $('toDate').value=to;
+  rangeAnchor=null; periodMode=mode;
+  $('rangeLabel').textContent=dateLabel(from)+' — '+dateLabel(to);
+  $('rangeHint').textContent='Выбери начало и конец периода.';
+  document.querySelectorAll('.period').forEach(b=>b.classList.toggle('selected',b.dataset.period===mode));
+  renderRangeCalendar();
+  if(reload) loadHistory();
+}
+function setPeriod(kind,reload=false) {
+  const [year,month,day]=businessTodayIso().split('-').map(Number);
+  const p=kind==='month'||kind==='prev-month'?monthBounds(kind==='prev-month'?-1:0):halfBounds(year,month,day>15);
+  rangeMonth=new Date(p.from.slice(0,7)+'-01T00:00:00Z');
+  applyRange(p.from,p.to,kind,reload);
+}
+function renderRangeCalendar() {
+  if(!rangeMonth) return;
+  const year=rangeMonth.getUTCFullYear(),month=rangeMonth.getUTCMonth();
+  const label=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(rangeMonth);
+  $('rangeMonth').textContent=label.charAt(0).toUpperCase()+label.slice(1);
+  const offset=(rangeMonth.getUTCDay()+6)%7;
+  const count=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+  const from=$('fromDate').value,to=$('toDate').value;
+  const root=$('rangeDays');root.replaceChildren();
+  for(let n=0;n<offset;n++) root.append(document.createElement('span'));
+  for(let n=1;n<=count;n++){
+    const iso=isoUtcDate(new Date(Date.UTC(year,month,n)));
+    const b=document.createElement('button');b.type='button';b.textContent=String(n);b.dataset.date=iso;
+    b.setAttribute('aria-label',dateLabel(iso));
+    b.classList.toggle('in-range',!rangeAnchor&&iso>=from&&iso<=to);
+    b.classList.toggle('endpoint',rangeAnchor?iso===rangeAnchor:iso===from||iso===to);
+    b.classList.toggle('today',iso===businessTodayIso());
+    b.addEventListener('click',()=>selectRangeDay(iso));root.append(b);
   }
-
-  const [year, month, day] = businessTodayIso().split('-').map(Number);
-  const start = day <= 15 ? new Date(Date.UTC(year, month - 1, 1)) : new Date(Date.UTC(year, month - 1, 16));
-  const end = day <= 15 ? new Date(Date.UTC(year, month - 1, 15)) : new Date(Date.UTC(year, month, 0));
-  $('fromDate').value = isoUtcDate(start);
-  $('toDate').value = isoUtcDate(end);
+}
+function selectRangeDay(iso) {
+  if(!rangeAnchor){rangeAnchor=iso;$('rangeHint').textContent='Теперь выбери конец периода.';renderRangeCalendar();return;}
+  const [from,to]=[rangeAnchor,iso].sort();
+  applyRange(from,to);toggleRange(false);
+}
+function toggleRange(open) {
+  $('rangeCalendar').hidden=!open;$('rangeToggle').setAttribute('aria-expanded',String(open));
+  if(!open){rangeAnchor=null;$('rangeHint').textContent='Выбери начало и конец периода.';}
+  renderRangeCalendar();
+}
+function moveRangeMonth(delta) {
+  rangeMonth=new Date(Date.UTC(rangeMonth.getUTCFullYear(),rangeMonth.getUTCMonth()+delta,1));renderRangeCalendar();
+}
+function chooseDisplayedHalf(second) {
+  const p=halfBounds(rangeMonth.getUTCFullYear(),rangeMonth.getUTCMonth()+1,second);
+  applyRange(p.from,p.to);toggleRange(false);
 }
 
 function renderSummary(items, asOf) {
@@ -437,11 +484,17 @@ $('businessDate').addEventListener('change', async () => {
   await loadDayStatus({ prefill: true });
 });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
-document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => { setPeriod(b.dataset.period); loadHistory(); }));
+document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => { setPeriod(b.dataset.period,true); toggleRange(false); }));
+$('rangeToggle').addEventListener('click',()=>toggleRange($('rangeCalendar').hidden));
+$('rangePrev').addEventListener('click',()=>moveRangeMonth(-1));
+$('rangeNext').addEventListener('click',()=>moveRangeMonth(1));
+$('rangeFirst').addEventListener('click',()=>chooseDisplayedHalf(false));
+$('rangeSecond').addEventListener('click',()=>chooseDisplayedHalf(true));
 ['fromDate','toDate','employeeFilter'].forEach(id => $(id).addEventListener('change', () => { ++historyRequest; $('summaryCard').hidden = true; $('paymentHistoryCard').hidden = true; $('historyList').innerHTML = ''; }));
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState!=='visible') return;
   const today=businessTodayIso();
+  if(today!==lastPeriodDay){lastPeriodDay=today;if(periodMode==='half'){setPeriod('half');if(!$('historyTab').hidden)loadHistory();}}
   if(!currentUser?.canCorrect && $('businessDate').value!==today) {
     $('businessDate').value=today; $('businessDate').min=today; $('businessDate').max=today; reset();
   }

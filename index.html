@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827" />
   <title>Чаевые | Encore Café City</title>
   <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261201-calendar" />
   <style>
     .identity-card { box-shadow: none; padding: 14px 16px; }
     .identity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
@@ -136,20 +136,24 @@
     <section id="historyTab" hidden>
       <section class="card history-filter-card">
         <div class="section-title">Период</div>
-        <div class="period-buttons">
-          <button class="secondary period" data-period="half">Текущая половина</button>
-          <button class="secondary period" data-period="month">Этот месяц</button>
-          <button class="secondary period" data-period="prev-month">Прошлый месяц</button>
+        <div class="period-buttons period-shortcuts">
+          <button type="button" class="secondary period" data-period="half">Текущий период</button>
+          <button type="button" class="secondary period" data-period="month">Месяц</button>
+          <button type="button" class="secondary period" data-period="prev-month">Прошлый месяц</button>
         </div>
-        <div class="row">
-          <div class="field">
-            <label for="fromDate">С</label>
-            <input id="fromDate" type="date" />
+        <input id="fromDate" type="hidden" />
+        <input id="toDate" type="hidden" />
+        <button type="button" id="rangeToggle" class="secondary range-toggle" aria-expanded="false"><span id="rangeLabel"></span><span aria-hidden="true">▾</span></button>
+        <div id="rangeCalendar" class="range-calendar" hidden>
+          <div class="range-nav">
+            <button type="button" id="rangePrev" class="secondary" aria-label="Предыдущий месяц">‹</button>
+            <strong id="rangeMonth"></strong>
+            <button type="button" id="rangeNext" class="secondary" aria-label="Следующий месяц">›</button>
           </div>
-          <div class="field">
-            <label for="toDate">По</label>
-            <input id="toDate" type="date" />
-          </div>
+          <div class="range-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+          <div id="rangeDays" class="range-days"></div>
+          <div class="range-halves"><button type="button" class="secondary" id="rangeFirst">1–15</button><button type="button" class="secondary" id="rangeSecond">16–конец месяца</button></div>
+          <div id="rangeHint" class="hint">Выбери начало и конец периода.</div>
         </div>
         <div class="field">
           <label for="employeeFilter">Сотрудник</label>
@@ -245,7 +249,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261201-calendar"></script>
   <script type="module" src="./audit-ui.js"></script>
   <script type="module" src="./staff-access-ui.js"></script>
   <script>

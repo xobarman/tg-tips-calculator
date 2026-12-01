@@ -333,7 +333,7 @@ function renderRangeCalendar() {
 function selectRangeDay(iso) {
   if(!rangeAnchor){rangeAnchor=iso;$('rangeHint').textContent='Теперь выбери конец периода.';renderRangeCalendar();return;}
   const [from,to]=[rangeAnchor,iso].sort();
-  applyRange(from,to);toggleRange(false);
+  applyRange(from,to);
 }
 function toggleRange(open) {
   $('rangeCalendar').hidden=!open;$('rangeToggle').setAttribute('aria-expanded',String(open));
@@ -345,7 +345,7 @@ function moveRangeMonth(delta) {
 }
 function chooseDisplayedHalf(second) {
   const p=halfBounds(rangeMonth.getUTCFullYear(),rangeMonth.getUTCMonth()+1,second);
-  applyRange(p.from,p.to);toggleRange(false);
+  applyRange(p.from,p.to);
 }
 
 function renderSummary(items, asOf) {
@@ -484,7 +484,7 @@ $('businessDate').addEventListener('change', async () => {
   await loadDayStatus({ prefill: true });
 });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
-document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => { setPeriod(b.dataset.period,true); toggleRange(false); }));
+document.querySelectorAll('.period').forEach(b => b.addEventListener('click', () => { setPeriod(b.dataset.period,true); }));
 $('rangeToggle').addEventListener('click',()=>toggleRange($('rangeCalendar').hidden));
 $('rangePrev').addEventListener('click',()=>moveRangeMonth(-1));
 $('rangeNext').addEventListener('click',()=>moveRangeMonth(1));

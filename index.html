@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827" />
   <title>Чаевые | Encore Café City</title>
   <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261201-calendar" />
+  <link rel="stylesheet" href="./styles.css?v=20261201-calendar-open" />
   <style>
     .identity-card { box-shadow: none; padding: 14px 16px; }
     .identity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
@@ -143,8 +143,8 @@
         </div>
         <input id="fromDate" type="hidden" />
         <input id="toDate" type="hidden" />
-        <button type="button" id="rangeToggle" class="secondary range-toggle" aria-expanded="false"><span id="rangeLabel"></span><span aria-hidden="true">▾</span></button>
-        <div id="rangeCalendar" class="range-calendar" hidden>
+        <button type="button" id="rangeToggle" class="secondary range-toggle" aria-expanded="true"><span id="rangeLabel"></span><span aria-hidden="true">▾</span></button>
+        <div id="rangeCalendar" class="range-calendar">
           <div class="range-nav">
             <button type="button" id="rangePrev" class="secondary" aria-label="Предыдущий месяц">‹</button>
             <strong id="rangeMonth"></strong>
@@ -249,7 +249,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js?v=20261201-calendar"></script>
+  <script type="module" src="./app.js?v=20261201-calendar-open"></script>
   <script type="module" src="./audit-ui.js"></script>
   <script type="module" src="./staff-access-ui.js"></script>
   <script>

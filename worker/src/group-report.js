@@ -35,9 +35,9 @@ export function formatCalculationReport({
     'Распределение:',
     ...result.payouts.map(p => '• ' + p.employeeName + ' — ' + money(p.amountKopecks)),
     '',
-    'Всего начислено за смену: ' + money(result.distributedKopecks),
-    '',
     'Комиссия ' + FEE_PERCENT + '% — ' + money(totalKopecks - result.distributedKopecks) + ' (×0,92)',
+    '',
+    'Всего начислено за смену: ' + money(result.distributedKopecks),
   ];
   return lines.join('\n');
 }

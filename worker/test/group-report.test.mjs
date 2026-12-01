@@ -108,7 +108,8 @@ test('commission is separated and emphasized with Telegram UTF-16 bold entities'
   const commission = text.split('\n').find(line => line.startsWith('Комиссия '));
   assert.ok(commission);
   assert.match(commission, /8% — /);
-  assert.ok(text.endsWith('\n\n'+commission));
+  assert.ok(text.includes(commission+'\n\nВсего начислено за смену: '));
+  assert.ok(text.split('\n').at(-1).startsWith('Всего начислено за смену:'));
   assert.ok(!text.includes('🟡'));
   assert.ok(reportEntities(text).some(e => e.type==='bold' && text.slice(e.offset,e.offset+e.length)===commission));
   assert.ok(text.includes(' — '));

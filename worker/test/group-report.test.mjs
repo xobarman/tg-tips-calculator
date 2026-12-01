@@ -105,10 +105,11 @@ test('untrusted non-group chat identifiers are rejected before network request',
 
 test('commission is separated and emphasized with Telegram UTF-16 bold entities', () => {
   const text = formatCalculationReport(detail());
-  const commission = text.split('\n').find(line => line.startsWith('🟡 Комиссия'));
+  const commission = text.split('\n').find(line => line.startsWith('Комиссия '));
   assert.ok(commission);
   assert.match(commission, /8% — /);
-  assert.ok(text.includes('\n\n'+commission+'\n\n'));
+  assert.ok(text.endsWith('\n\n'+commission));
+  assert.ok(!text.includes('🟡'));
   assert.ok(reportEntities(text).some(e => e.type==='bold' && text.slice(e.offset,e.offset+e.length)===commission));
   assert.ok(text.includes(' — '));
 });

@@ -26,8 +26,6 @@ export function formatCalculationReport({
     'Вечер: ' + money(eveningKopecks),
     'Общая часть: ' + money(commonGross),
     '',
-    '🟡 Комиссия ' + FEE_PERCENT + '% — ' + money(totalKopecks - result.distributedKopecks) + ' (×0,92)',
-    '',
     'Общая часть после комиссии: ' + money(result.commonNetKopecks),
     'Утро + вечер после комиссии: ' + money(result.shiftNetKopecks),
     '',
@@ -38,6 +36,8 @@ export function formatCalculationReport({
     ...result.payouts.map(p => '• ' + p.employeeName + ' — ' + money(p.amountKopecks)),
     '',
     'Всего начислено за смену: ' + money(result.distributedKopecks),
+    '',
+    'Комиссия ' + FEE_PERCENT + '% — ' + money(totalKopecks - result.distributedKopecks) + ' (×0,92)',
   ];
   return lines.join('\n');
 }
@@ -52,7 +52,7 @@ export function reportEntities(text) {
   const entities = [];
   let offset = 0;
   for (const line of text.split('\n')) {
-    if (line.startsWith('🟡 Комиссия ') || line.startsWith('Всего начислено за смену:')) {
+    if (line.startsWith('Комиссия ') || line.startsWith('Всего начислено за смену:')) {
       entities.push({ type:'bold', offset, length:line.length });
     }
     offset += line.length + 1;

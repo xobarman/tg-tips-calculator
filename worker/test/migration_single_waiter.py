@@ -126,3 +126,13 @@ conn.executemany("INSERT INTO payouts VALUES ('four',?,?,?)", [("Алексан�
 check(conn.execute("SELECT SUM(amount_kopecks) FROM payouts WHERE calculation_id='four'").fetchone()[0] == 920000, "Four-role payouts missing")
 check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "Invalid FK after four-role migration")
 print("PASS: four-role migration and all historical tables")
+before_rounding = {t: snapshot(t) for t in old_tables}
+conn.executescript((MIGRATIONS / "0011_exact_commission.sql").read_text(encoding="utf-8"))
+for t in old_tables:
+    current = snapshot(t)
+    if t == "calculations":
+        check(all(row[-1] == 1 for row in current), "Legacy rounding version not preserved")
+        current = [row[:-1] for row in current]
+    check(before_rounding[t] == current, "Rounding migration changed table: " + t)
+check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "Invalid FK after rounding migration")
+print("PASS: exact commission migration preserves all historical values")

@@ -111,3 +111,28 @@ test('all supported role combinations preserve payouts and old rounding', () => 
 test('day amount participates in validation',()=> {
   assert.throws(()=>calculateDistribution({totalKopecks:100,morningKopecks:50,dayKopecks:51,eveningKopecks:0,employees:['Анна','','','']}),/больше итога/);
 });
+test('version 2 exact total commission, all cent residues and every role combination',()=>{
+  const names=['Александр','Александра','Анна','Снежа'], masks=[7,11,15,3];
+  for(let mask=1;mask<16;mask++){
+    const employees=names.map((n,i)=>mask&(1<<i)?n:'');
+    for(let a=0;a<25;a++)for(let b=0;b<25;b++)for(let c=0;c<25;c++){
+      const pools=[a,b,c,(a+b+c)%25].map((v,i)=>mask&masks[i]?v:0);
+      const totalKopecks=pools.reduce((x,y)=>x+y,0);
+      const input={totalKopecks,morningKopecks:pools[1],dayKopecks:pools[2],eveningKopecks:pools[3],employees};
+      const r=calculateDistribution(input);
+      assert.equal(r.distributedKopecks,Number((92n*BigInt(totalKopecks)+50n)/100n));
+      assert.equal(r.payouts.reduce((x,p)=>x+p.amountKopecks,0),r.distributedKopecks);
+      assert.equal(r.commonNetKopecks+r.shiftNetKopecks,r.distributedKopecks);
+      assert(r.payouts.every(p=>p.amountKopecks>=0));
+    }
+  }
+});
+test('version 1 historical cent rounding remains reproducible',()=>{
+  const input={totalKopecks:1000001,morningKopecks:25506,dayKopecks:366606,eveningKopecks:1106,employees:['Александр','Александра','Анна','Снежа']};
+  const old=calculateDistribution({...input,roundingVersion:1});
+  assert.deepEqual(old.payouts.map(p=>p.amountKopecks),[278731,278731,270399,92141]);
+  assert.equal(old.distributedKopecks,920002);
+  const current=calculateDistribution(input);
+  assert.equal(current.distributedKopecks,920001);
+  assert.equal(input.totalKopecks-current.distributedKopecks,80000);
+});

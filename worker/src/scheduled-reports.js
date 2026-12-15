@@ -16,11 +16,11 @@ export function reportWindows(today) {
 export async function buildScheduledCard(env, window) {
   const {kind,from,to}=window;
   if(kind==='day') {
-    const c=await env.DB.prepare('SELECT id,total_kopecks,morning_kopecks,evening_kopecks,day_kopecks,created_by_name FROM calculations WHERE business_date=? AND is_active=1').bind(from).first();
+    const c=await env.DB.prepare('SELECT id,total_kopecks,morning_kopecks,evening_kopecks,day_kopecks,created_by_name,rounding_version FROM calculations WHERE business_date=? AND is_active=1').bind(from).first();
     if(!c) return missingDayCard(from);
     const rows=(await env.DB.prepare('SELECT position,employee_name,amount_kopecks FROM payouts WHERE calculation_id=? ORDER BY position').bind(c.id).all()).results||[];
     const employees=[1,2,3,4].map(i=>rows.find(r=>r.position===i)?.employee_name||'');
-    const result=calculateDistribution({totalKopecks:c.total_kopecks,morningKopecks:c.morning_kopecks,dayKopecks:c.day_kopecks,eveningKopecks:c.evening_kopecks,employees});
+    const result=calculateDistribution({totalKopecks:c.total_kopecks,morningKopecks:c.morning_kopecks,dayKopecks:c.day_kopecks,eveningKopecks:c.evening_kopecks,employees,roundingVersion:c.rounding_version});
     if(result.payouts.some(p=>rows.find(r=>r.position===p.position)?.amount_kopecks!==p.amountKopecks)) {
       throw new Error('Stored calculation does not match payout distribution');
     }

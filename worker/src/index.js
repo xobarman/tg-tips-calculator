@@ -237,8 +237,8 @@ async function saveCalculation(request, env, user) {
 
   statements.push(env.DB.prepare(`INSERT INTO calculations
     (id, business_date, total_kopecks, morning_kopecks, evening_kopecks, day_kopecks, fee_percent, participant_count,
-     created_by_telegram_id, created_by_name, is_active, day_submitter_telegram_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
+     created_by_telegram_id, created_by_name, is_active, day_submitter_telegram_id, rounding_version)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 2)`)
     .bind(id, businessDate, totalKopecks, morningKopecks, eveningKopecks, dayKopecks, FEE_PERCENT, result.participantCount,
       String(user.id), displayName, daySubmitterId));
 

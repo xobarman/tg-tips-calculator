@@ -1,4 +1,4 @@
-import { EMPLOYEES, ROLE_LABELS, calculateDistribution } from './calc.mjs';
+import { EMPLOYEES, ROLE_LABELS, calculateDistribution } from './calc.mjs?v=20261215-exact-commission';
 const BUSINESS_TIME_ZONE = 'Europe/Moscow';
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); }

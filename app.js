@@ -59,9 +59,6 @@ function populateSelect(select, { allowBlank = false, allLabel = null, blankLabe
 
 function refreshDisabledOptions() {
   const selects = [$('employee1'), $('employee2'), $('employee3'), $('employee4')];
-  // The third position is available only after the second is selected.
-  if (!selects[1].value) selects[2].value = '';
-  selects[2].disabled = !selects[1].value;
   const values = selects.map(s => s.value);
   selects.forEach((select, index) => {
     [...select.options].forEach(option => {
@@ -559,8 +556,8 @@ function openTab(name) {
   if (name === 'calc' && API_BASE) {loadMonthlyCounter();loadPersonalCash();}
 }
 
-populateSelect($('employee1'));
-populateSelect($('employee2'), { allowBlank: true, blankLabel: '⬜ Нет второго' });
+populateSelect($('employee1'), { allowBlank: true });
+populateSelect($('employee2'), { allowBlank: true });
 populateSelect($('employee3'), { allowBlank: true, blankLabel: 'Не выбран' });
 populateSelect($('employee4'), { allowBlank: true, blankLabel: 'Не выбран' });
 populateSelect($('employeeFilter'), { allLabel: 'Все сотрудники' });

@@ -14,8 +14,9 @@ export function formatCalculationReport({
   const commonCount = result.participantCount;
   const shiftCount = Math.min(2, commonCount);
   const commonGross = totalKopecks - morningKopecks - dayKopecks - eveningKopecks;
-  const extended = dayKopecks > 0 || result.payouts.some(p => p.position === 4);
+  const extended = dayKopecks > 0 || result.payouts.some(p => p.position === 4) || result.payouts.some((p,i) => p.position !== i+1);
   const coeff = result.coefficients;
+  const share = n => n ? "1/"+n : "нет участников";
   const editor = String(createdByName || 'Сотрудник').replace(/[\r\n\t]+/g, ' ').slice(0, 90);
   const lines = [
     replaced ? '✏️ ЧАЕВЫЕ · ИСПРАВЛЕННЫЙ РАСЧЁТ' : '🧾 ЧАЕВЫЕ · НОВЫЙ РАСЧЁТ',
@@ -31,7 +32,7 @@ export function formatCalculationReport({
     'Общая часть после комиссии: ' + money(result.commonNetKopecks),
     (extended ? 'Утро + день + вечер после комиссии: ' : 'Утро + вечер после комиссии: ') + money(result.shiftNetKopecks),
     '',
-    ...(extended ? ['Коэффициенты: общие 1/'+coeff.common+', утро 1/'+coeff.morning+', день 1/'+coeff.day+', вечер 1/'+coeff.evening] : [
+    ...(extended ? ['Коэффициенты: общие '+share(coeff.common)+', утро '+share(coeff.morning)+', день '+share(coeff.day)+', вечер '+share(coeff.evening)] : [
       'Коэффициент общей части: 1/' + commonCount + ' на каждого',
       'Коэффициент утра/вечера: 1/' + shiftCount + ' первым ' + shiftCount]),
     '',

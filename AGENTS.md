@@ -9,7 +9,7 @@ Telegram Mini App for calculating and recording staff tip distributions.
 - Do not commit Telegram bot tokens, Cloudflare tokens, D1 credentials, Telegram user IDs used for access control, or other secrets.
 - Money is stored and calculated as integer kopecks.
 - Commission is fixed at 8% unless the user explicitly changes the business rule.
-- Four roles: Full shift 1 and 2, five-day schedule (3), shortened schedule (4). Slot 1 required; 2, 3 and 4 optional; slot 3 still requires slot 2. Slot 4 can be selected independently of slots 2 and 3.
+- Four roles: Full shift 1 and 2, five-day schedule (3), shortened schedule (4). All four slots are independent and optional; at least one must be selected. A positive tip pool requires at least one eligible participant. Duplicate employees remain prohibited.
 - Total minus morning, day and evening is the common pool. Common: slots 1/2/3; morning: 1/2/4; day: 1/2/3/4; evening: 1/2. Split each pool only among its selected eligible slots.
 - Preserve historical rounding and amounts: when day is zero and slot 4 empty, morning + evening share is grouped as before. Store actual positions even when optional positions are empty; legacy rows have day_kopecks=0.
 - Migration 0010 rebuilds both calculations and payouts with the new constraints. Preserve every historical value and check foreign keys; no production migration without a successful DEV deployment.

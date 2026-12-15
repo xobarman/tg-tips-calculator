@@ -126,3 +126,8 @@ Test idempotent auto-payment settlement in DEV and verify original monthly UI; t
 - UI uses the existing blue/teal palette, three compact time inputs, one commission row and compact results with roles.
 - The previous visual mockup had incorrect example payouts. Verified sample 10000 / 1000 / 3000 / 2000: 3143.34, 3143.34, 1916.66, 996.66 RUB; total 9200.00.
 - Local tests: 57 PASS; populated SQLite migrations 0007 and 0010 PASS. DEV and production deployment must be verified separately.
+
+## 2026-12-15: independent role selectors
+- All four selectors offer the same blank label and all eligible staff, except employees already selected in other slots. All slots are independent; original role positions remain unchanged.
+- At least one employee is required. A nonzero pool without eligible recipients is rejected explicitly instead of dropping tips or paying an ineligible role. Zero pools without recipients are valid.
+- No D1 schema changes.

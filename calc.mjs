@@ -19,15 +19,17 @@ export function calculateDistribution({ totalKopecks, morningKopecks, dayKopecks
   const slots = [...employees, ...Array(4-employees.length).fill('')];
   const selected = slots.filter(Boolean);
   if (!selected.length) throw new Error('Выбери хотя бы одного официанта.');
-  if (!slots[0]) throw new Error('Первый официант обязателен.');
-  if (slots[2] && !slots[1]) throw new Error('Сначала выбери второго официанта.');
   if (selected.some(name => !EMPLOYEES.includes(name))) throw new Error('Неизвестный сотрудник.');
   if (new Set(selected).size !== selected.length) throw new Error('Одного сотрудника нельзя выбрать дважды.');
   const eligible = ids => ids.filter(i => slots[i]);
   const commonGross = totalKopecks - morningKopecks - dayKopecks - eveningKopecks;
   const common = eligible([0,1,2]), morning = eligible([0,1,3]), day = eligible([0,1,2,3]), evening = eligible([0,1]);
+  for (const [label, amount, ids] of [['Общие',commonGross,common],['Утро',morningKopecks,morning],['День',dayKopecks,day],['Вечер',eveningKopecks,evening]]) {
+    if (amount > 0 && !ids.length) throw new Error(label + ': нет сотрудников, участвующих в распределении этой суммы.');
+  }
   const sums = [0,0,0,0];
   const distribute = (amount, ids) => {
+    if (!ids.length) return 0;
     const net = applyFee(amount);
     splitEvenly(net,ids.length).forEach((value,i)=>sums[ids[i]] += value);
     return net;

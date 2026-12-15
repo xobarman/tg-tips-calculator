@@ -65,11 +65,26 @@ test('one waiter without morning or evening still receives the whole net', () =>
   ]);
 });
 
-test('first waiter is required; third position cannot skip the second', () => {
+test('any slot may be selected independently; empty shift is rejected', () => {
   const base = { totalKopecks: 100000, morningKopecks: 0, eveningKopecks: 0 };
   assert.throws(() => calculateDistribution({ ...base, employees: ['', '', ''] }), /хотя бы одного/);
-  assert.throws(() => calculateDistribution({ ...base, employees: ['', 'Анна', ''] }), /Первый официант/);
-  assert.throws(() => calculateDistribution({ ...base, employees: ['Анна', '', 'Снежа'] }), /второго официанта/);
+  assert.deepEqual(calculateDistribution({ ...base, employees: ['', 'Анна', ''] }).payouts,[{employeeName:'Анна',position:2,amountKopecks:92000}]);
+  assert.deepEqual(calculateDistribution({ ...base, employees: ['', '', 'Снежа'] }).payouts,[{employeeName:'Снежа',position:3,amountKopecks:92000}]);
+  assert.deepEqual(calculateDistribution({ ...base, employees: ['Анна', '', 'Снежа'] }).payouts.map(p=>[p.position,p.amountKopecks]),[[1,46000],[3,46000]]);
+});
+test('all 15 nonempty role combinations allocate eligible pools and reject unallocated gross', () => {
+  const names=['Александр','Александра','Анна','Снежа'];
+  const eligibility=[7,11,15,3];
+  for(let mask=1;mask<16;mask++){
+    const employees=names.map((name,i)=>mask&(1<<i)?name:'');
+    for(let pool=0;pool<4;pool++){
+      const input={totalKopecks:100000,morningKopecks:pool===1?100000:0,dayKopecks:pool===2?100000:0,eveningKopecks:pool===3?100000:0,employees};
+      if(!(mask&eligibility[pool])){assert.throws(()=>calculateDistribution(input),/нет сотрудников/);continue;}
+      const r=calculateDistribution(input);
+      assert.equal(r.distributedKopecks,92000);
+      for(const p of r.payouts)assert.equal(p.amountKopecks>0,Boolean(eligibility[pool]&(1<<(p.position-1))));
+    }
+  }
 });
 test('four roles: agreed sample, correct cents and category coefficients', () => {
   const result = calculateDistribution({totalKopecks:1000000,morningKopecks:100000,dayKopecks:300000,eveningKopecks:200000,employees:['Александр','Александра','Анна','Снежа']});

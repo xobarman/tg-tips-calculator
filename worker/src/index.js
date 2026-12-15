@@ -135,7 +135,7 @@ async function authenticate(request, env, { requireAllowlist = true } = {}) {
 }
 
 async function activeCalculationForDate(env, businessDate) {
-  return env.DB.prepare(`SELECT id, business_date, total_kopecks, morning_kopecks, evening_kopecks,
+  return env.DB.prepare(`SELECT id, business_date, total_kopecks, morning_kopecks, evening_kopecks, day_kopecks,
       participant_count, created_by_telegram_id, created_by_name, created_at, day_submitter_telegram_id
     FROM calculations
     WHERE business_date = ? AND is_active = 1
@@ -177,9 +177,10 @@ async function dayStatus(url, env, user) {
       id: existing.id,
       totalKopecks: Number(existing.total_kopecks),
       morningKopecks: Number(existing.morning_kopecks),
+      dayKopecks: Number(existing.day_kopecks || 0),
       eveningKopecks: Number(existing.evening_kopecks),
       participantCount: Number(existing.participant_count),
-      employees: [1, 2, 3].map(position => positions.find(row => Number(row.position) === position)?.employee_name || ''),
+      employees: [1, 2, 3, 4].map(position => positions.find(row => Number(row.position) === position)?.employee_name || ''),
       createdByName: existing.created_by_name || '',
       createdAt: existing.created_at,
     } : null,
@@ -194,6 +195,7 @@ async function saveCalculation(request, env, user) {
   const totalKopecks = parseKopecks(body.totalKopecks, 'Итог');
   const morningKopecks = parseKopecks(body.morningKopecks, 'Утро');
   const eveningKopecks = parseKopecks(body.eveningKopecks, 'Вечер');
+  const dayKopecks = parseKopecks(body.dayKopecks ?? 0, 'День');
   const employees = Array.isArray(body.employees) ? body.employees.map(v => String(v || '')) : [];
   const replace = body.replace === true;
   const existing = await activeCalculationForDate(env, businessDate);
@@ -219,7 +221,7 @@ async function saveCalculation(request, env, user) {
     }
   }
 
-  const result = calculateDistribution({ totalKopecks, morningKopecks, eveningKopecks, employees });
+  const result = calculateDistribution({ totalKopecks, morningKopecks, dayKopecks, eveningKopecks, employees });
   const id = crypto.randomUUID();
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || String(user.id);
   const daySubmitterId = existing
@@ -234,10 +236,10 @@ async function saveCalculation(request, env, user) {
   }
 
   statements.push(env.DB.prepare(`INSERT INTO calculations
-    (id, business_date, total_kopecks, morning_kopecks, evening_kopecks, fee_percent, participant_count,
+    (id, business_date, total_kopecks, morning_kopecks, evening_kopecks, day_kopecks, fee_percent, participant_count,
      created_by_telegram_id, created_by_name, is_active, day_submitter_telegram_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
-    .bind(id, businessDate, totalKopecks, morningKopecks, eveningKopecks, FEE_PERCENT, result.participantCount,
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`)
+    .bind(id, businessDate, totalKopecks, morningKopecks, eveningKopecks, dayKopecks, FEE_PERCENT, result.participantCount,
       String(user.id), displayName, daySubmitterId));
 
   statements.push(...result.payouts.map(p => env.DB.prepare(`INSERT INTO payouts
@@ -261,6 +263,7 @@ async function saveCalculation(request, env, user) {
     createdByName: displayName,
     totalKopecks,
     morningKopecks,
+    dayKopecks,
     eveningKopecks,
     result,
   })); } catch { /* D1 save already committed */ }
@@ -273,7 +276,7 @@ async function history(url, env) {
   const employee = url.searchParams.get('employee') || '';
   if (employee && !EMPLOYEES.includes(employee)) throw new ApiError(400, 'Неизвестный сотрудник.');
 
-  const sql = `SELECT c.id, c.business_date, c.total_kopecks, c.morning_kopecks, c.evening_kopecks,
+  const sql = `SELECT c.id, c.business_date, c.total_kopecks, c.morning_kopecks, c.evening_kopecks, c.day_kopecks,
       c.participant_count, c.created_at, c.created_by_name,
       p.employee_name, p.position, p.amount_kopecks
     FROM calculations c JOIN payouts p ON p.calculation_id = c.id
@@ -289,6 +292,7 @@ async function history(url, env) {
       businessDate: row.business_date,
       totalKopecks: row.total_kopecks,
       morningKopecks: row.morning_kopecks,
+      dayKopecks: row.day_kopecks || 0,
       eveningKopecks: row.evening_kopecks,
       participantCount: row.participant_count,
       createdAt: row.created_at,

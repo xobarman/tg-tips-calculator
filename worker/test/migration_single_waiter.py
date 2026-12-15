@@ -108,3 +108,21 @@ check({t: snapshot(t) for t in tables if t != "calculations" and t != "payouts"}
       "Unrelated financial or staff data changed")
 check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "Invalid FK after post-migration writes")
 print("PASS: historical calculations, payout references, payments, staff, closures, indexes, constraints and solo save")
+# New role migration follows all already shipped migrations.
+for number in (8, 9):
+    (migration,) = sorted(MIGRATIONS.glob(f"{number:04d}_*.sql"))
+    conn.executescript(migration.read_text(encoding="utf-8"))
+old_tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+old = {t: snapshot(t) for t in old_tables}
+conn.executescript((MIGRATIONS / "0010_four_shift_roles.sql").read_text(encoding="utf-8"))
+for t in old_tables:
+    current = snapshot(t)
+    if t == "calculations":
+        check(all(row[-1] == 0 for row in current), "Legacy day must be zero")
+        current = [row[:-1] for row in current]
+    check(old[t] == current, "Migration changed existing table: " + t)
+conn.execute("""INSERT INTO calculations(id,business_date,total_kopecks,morning_kopecks,day_kopecks,evening_kopecks,participant_count,created_by_telegram_id) VALUES('four','2026-12-15',1000000,100000,300000,200000,4,'2001')""")
+conn.executemany("INSERT INTO payouts VALUES ('four',?,?,?)", [("Александр",1,314334),("Александра",2,314334),("Анна",3,191666),("Снежа",4,99666)])
+check(conn.execute("SELECT SUM(amount_kopecks) FROM payouts WHERE calculation_id='four'").fetchone()[0] == 920000, "Four-role payouts missing")
+check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "Invalid FK after four-role migration")
+print("PASS: four-role migration and all historical tables")

@@ -480,3 +480,17 @@ button:disabled { opacity: .47; cursor: default; transform: none; }
 .personal-income-bar {display:flex;overflow:hidden;border-radius:20px;height:8px;margin:12px 0 2px}
 .personal-income-bar i {display:block;height:100%}
 #personalTab[aria-busy='true'] button {pointer-events:none;opacity:.65}
+/* Compact shift calculator, native blue/teal palette */
+.calculator-card .field { margin-bottom: 10px; }
+.calculator-card .shift-money-row { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px; }
+.shift-money-row .field { min-width:0; }
+.shift-money-row input { width:100%; min-width:0; padding:10px 8px; font-size:16px; }
+.calculator-card .total-field input { border-color:#249bcf; }
+.commission-line { display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;margin-bottom:8px;border-bottom:1px solid rgba(126,185,217,.18); }
+.role-result.result-line { display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 8px;margin:6px 0;border-radius:12px;background:rgba(38,142,190,.09);border:1px solid rgba(68,159,201,.13); }
+.role-symbol { width:30px;height:30px;display:grid;place-items:center;background:rgba(38,142,190,.17);color:#53c6ed;border-radius:9px;font-weight:700; }
+.role-result .name { min-width:0;display:grid;gap:2px; }
+.role-result .name small { font-size:11px;opacity:.82;line-height:1.2; }
+.role-result .name b { font-size:14px;overflow-wrap:anywhere; }
+.role-result .amount { white-space:nowrap;font-size:15px;padding:6px 8px;border-radius:9px;background:rgba(56,145,185,.15);font-variant-numeric:tabular-nums; }
+.calculator-card .result-card { margin-top:14px;padding-top:12px;border-top:1px solid rgba(126,185,217,.18); }

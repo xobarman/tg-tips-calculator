@@ -10,7 +10,7 @@ import { calculateDistribution } from '../src/calc.js';
 
 function setup() {
   const sqlite=new DatabaseSync(':memory:');
-  sqlite.exec('CREATE TABLE calculations(id TEXT PRIMARY KEY,business_date TEXT,is_active INTEGER,total_kopecks INTEGER,morning_kopecks INTEGER,evening_kopecks INTEGER,created_by_name TEXT); CREATE TABLE payouts(calculation_id TEXT,employee_name TEXT,position INTEGER,amount_kopecks INTEGER); CREATE TABLE payments(employee_name TEXT,business_date TEXT,amount_kopecks INTEGER,created_by_telegram_id TEXT);');
+  sqlite.exec('CREATE TABLE calculations(id TEXT PRIMARY KEY,business_date TEXT,is_active INTEGER,total_kopecks INTEGER,morning_kopecks INTEGER,evening_kopecks INTEGER,created_by_name TEXT,day_kopecks INTEGER DEFAULT 0); CREATE TABLE payouts(calculation_id TEXT,employee_name TEXT,position INTEGER,amount_kopecks INTEGER); CREATE TABLE payments(employee_name TEXT,business_date TEXT,amount_kopecks INTEGER,created_by_telegram_id TEXT);');
   sqlite.exec(readFileSync(new URL('../migrations/0008_report_deliveries.sql',import.meta.url),'utf8'));
   sqlite.exec("CREATE TABLE automatic_period_closures(close_date TEXT PRIMARY KEY); INSERT INTO automatic_period_closures VALUES ('2026-11-30')");
   const env={DB:{prepare(sql){return {bind(...args){const stmt=sqlite.prepare(sql);return {first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:stmt.run(...args).changes}})};}}}}};
@@ -72,7 +72,7 @@ test('historical corrections are shown as reconciliation differences',()=>{
 test('cron skips already sent shift and retries a failed immediate notification',async()=>{
   const {env,sqlite}=setup();
   env.TELEGRAM_BOT_TOKEN='test';env.TIPS_GROUP_CHAT_ID='-1001234567890';
-  sqlite.exec("INSERT INTO calculations VALUES('shift1','2026-12-01',1,100000,0,0,'Anna'); INSERT INTO payouts VALUES('shift1','Анна',1,92000);");
+  sqlite.exec("INSERT INTO calculations(id,business_date,is_active,total_kopecks,morning_kopecks,evening_kopecks,created_by_name) VALUES('shift1','2026-12-01',1,100000,0,0,'Anna'); INSERT INTO payouts VALUES('shift1','Анна',1,92000);");
   let calls=0;
   const send=async(url,request)=>{calls++;assert.match(JSON.parse(request.body).text,/Анна/);return {ok:true,json:async()=>({ok:true})}};
   const failed=await deliverReport(env,'shift-shift1',()=> 'Анна',async()=>{throw Error('offline')});

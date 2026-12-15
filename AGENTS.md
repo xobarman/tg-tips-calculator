@@ -9,10 +9,10 @@ Telegram Mini App for calculating and recording staff tip distributions.
 - Do not commit Telegram bot tokens, Cloudflare tokens, D1 credentials, Telegram user IDs used for access control, or other secrets.
 - Money is stored and calculated as integer kopecks.
 - Commission is fixed at 8% unless the user explicitly changes the business rule.
-- One, two, or three waiters may participate. Waiter 1 is required; waiter 2 and 3 are optional, but waiter 3 cannot be selected without waiter 2.
-- With one waiter, the sole waiter receives the entire common and `morning + evening` net amounts (8% fee applied as before).
-- With two or three waiters, waiters 1 and 2 receive both the common share and the `morning + evening` share. Waiter 3 receives only the common share.
-- The common share is divided among all selected waiters; the shift share is divided among up to the first two waiters.
+- Four roles: Full shift 1 and 2, five-day schedule (3), shortened schedule (4). Slot 1 required; 2, 3 and 4 optional; slot 3 still requires slot 2. Slot 4 can be selected independently of slots 2 and 3.
+- Total minus morning, day and evening is the common pool. Common: slots 1/2/3; morning: 1/2/4; day: 1/2/3/4; evening: 1/2. Split each pool only among its selected eligible slots.
+- Preserve historical rounding and amounts: when day is zero and slot 4 empty, morning + evening share is grouped as before. Store actual positions even when optional positions are empty; legacy rows have day_kopecks=0.
+- Migration 0010 rebuilds both calculations and payouts with the new constraints. Preserve every historical value and check foreign keys; no production migration without a successful DEV deployment.
 - Tip-eligible waiters only: Александр, Александра, Анна, Арсик, Снежа. Do not add non-waiter staff to this money-recipient list.
 - Staff access identities additionally allow Инга, but Инга MUST NOT appear in waiter selectors, tip calculation participants, financial summaries or payout recipient selectors. Staff access is granted via owner's Telegram ID form; default correction permission stays false.
 - The same employee cannot occupy two waiter positions in one calculation.

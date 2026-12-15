@@ -1,4 +1,4 @@
-const EMPLOYEES = ['Александр', 'Александра', 'Анна', 'Арсик', 'Снежа'];
+import { EMPLOYEES, ROLE_LABELS, calculateDistribution } from './calc.mjs';
 const BUSINESS_TIME_ZONE = 'Europe/Moscow';
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
@@ -47,7 +47,7 @@ function monthBounds(offset = 0) {
     label: rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1),
   };
 }
-function uniqueSelected() { return [$('employee1').value, $('employee2').value, $('employee3').value].filter(Boolean); }
+function uniqueSelected() { return [$('employee1').value, $('employee2').value, $('employee3').value, $('employee4').value].filter(Boolean); }
 
 function populateSelect(select, { allowBlank = false, allLabel = null, blankLabel = 'Не выбран' } = {}) {
   select.innerHTML = '';
@@ -58,7 +58,7 @@ function populateSelect(select, { allowBlank = false, allLabel = null, blankLabe
 }
 
 function refreshDisabledOptions() {
-  const selects = [$('employee1'), $('employee2'), $('employee3')];
+  const selects = [$('employee1'), $('employee2'), $('employee3'), $('employee4')];
   // The third position is available only after the second is selected.
   if (!selects[1].value) selects[2].value = '';
   selects[2].disabled = !selects[1].value;
@@ -82,42 +82,32 @@ function showError(message) { lastCalculation = null; $('save').disabled = true;
 function clearError() { $('error').style.display = 'none'; $('error').textContent = ''; }
 function setStatus(el, text, kind = '') { el.textContent = text; el.className = `status ${kind}`; }
 
+function renderPayouts(payouts) {
+  return payouts.map(p => '<div class="result-line role-result"><span class="role-symbol" aria-hidden="true">'+(p.position===3?'5':p.position===4?'◷':'▦')+'</span><span class="name"><small>'+ROLE_LABELS[p.position-1]+'</small><b>'+p.employeeName+'</b></span><span class="amount">'+moneyKopecks(p.amountKopecks)+'</span></div>').join('');
+}
 function calculate() {
   invalidatePreview();
   clearError();
-  const total = parseMoneyToKopecks($('total').value);
-  const morning = parseMoneyToKopecks($('morning').value);
-  const evening = parseMoneyToKopecks($('evening').value);
-  const employees = [$('employee1').value, $('employee2').value, $('employee3').value];
-  if ([total, morning, evening].some(Number.isNaN)) return showError('Проверь суммы: можно вводить через точку или запятую.');
-  if ([total, morning, evening].some(v => v < 0)) return showError('Суммы не могут быть отрицательными.');
-  if (morning + evening > total) return showError('Утро + вечер не могут быть больше итога.');
-  if (!employees[0]) return showError('Выбери официанта 1.');
-  if (employees[2] && !employees[1]) return showError('Сначала выбери официанта 2.');
-  const selected = uniqueSelected();
-  if (new Set(selected).size !== selected.length) return showError('Одного сотрудника нельзя выбрать дважды.');
-
-  const participantCount = selected.length;
-  const commonNet = applyFee(total - morning - evening);
-  const shiftNet = applyFee(morning + evening);
-  const common = splitEvenly(commonNet, participantCount);
-  const shift = splitEvenly(shiftNet, Math.min(2, participantCount));
-  const payouts = selected.map((employeeName, i) => ({ employeeName, position: i + 1, amountKopecks: common[i] + (i < 2 ? shift[i] : 0) }));
-  const distributed = payouts.reduce((sum, p) => sum + p.amountKopecks, 0);
-
-  lastCalculation = { businessDate: $('businessDate').value || businessTodayIso(), totalKopecks: total, morningKopecks: morning, eveningKopecks: evening, employees, payouts };
-  $('resultLines').innerHTML = payouts.map(p => `<div class="result-line"><span class="name">${p.employeeName}</span><span class="amount">${moneyKopecks(p.amountKopecks)}</span></div>`).join('');
-  $('commonNet').textContent = moneyKopecks(commonNet);
-  $('shiftNet').textContent = moneyKopecks(shiftNet);
-  $('distributed').textContent = moneyKopecks(distributed);
-  $('results').style.display = 'block';
+  const totalKopecks = parseMoneyToKopecks($('total').value);
+  const morningKopecks = parseMoneyToKopecks($('morning').value);
+  const dayKopecks = parseMoneyToKopecks($('day').value);
+  const eveningKopecks = parseMoneyToKopecks($('evening').value);
+  const employees = [1,2,3,4].map(i=>$('employee'+i).value);
+  let result;
+  try { result=calculateDistribution({totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees}); }
+  catch(e) { return showError(e.message); }
+  lastCalculation={businessDate:$('businessDate').value||businessTodayIso(),totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees,payouts:result.payouts};
+  $('resultLines').innerHTML=renderPayouts(result.payouts);
+  $('commission').textContent=moneyKopecks(totalKopecks-result.distributedKopecks);
+  $('distributed').textContent=moneyKopecks(result.distributedKopecks);
+  $('results').style.display='block';
   updateSaveAvailability();
   tg?.HapticFeedback?.notificationOccurred('success');
 }
 
 function reset() {
-  ['total', 'morning', 'evening'].forEach(id => $(id).value = '');
-  $('employee1').value = ''; $('employee2').value = ''; $('employee3').value = '';
+  ['total', 'morning', 'day', 'evening'].forEach(id => $(id).value = '');
+  $('employee1').value = ''; $('employee2').value = ''; $('employee3').value = ''; $('employee4').value = '';
   refreshDisabledOptions(); lastCalculation = null; $('results').style.display = 'none'; clearError();
 }
 
@@ -179,8 +169,9 @@ async function loadDayStatus({ prefill = false } = {}) {
       const c = currentDayStatus.calculation;
       $('total').value = (c.totalKopecks / 100).toFixed(2).replace('.', ',');
       $('morning').value = (c.morningKopecks / 100).toFixed(2).replace('.', ',');
+      $('day').value = ((c.dayKopecks || 0) / 100).toFixed(2).replace('.', ',');
       $('evening').value = (c.eveningKopecks / 100).toFixed(2).replace('.', ',');
-      [1, 2, 3].forEach((position, i) => { $('employee' + position).value = c.employees?.[i] || ''; });
+      [1, 2, 3, 4].forEach((position, i) => { $('employee' + position).value = c.employees?.[i] || ''; });
       refreshDisabledOptions();
     }
     const author = currentDayStatus.calculation?.createdByName || 'сотрудником';
@@ -266,9 +257,8 @@ async function saveCalculation() {
     const saved = await api('/api/calculations', { method: 'POST', body: JSON.stringify({ ...snapshot, replace: replacing }) });
     // Display the authoritative result from D1's successful server response.
     if (snapshot === lastCalculation) {
-      $('resultLines').innerHTML = saved.payouts.map(p => `<div class="result-line"><span class="name">${p.employeeName}</span><span class="amount">${moneyKopecks(p.amountKopecks)}</span></div>`).join('');
-      $('commonNet').textContent = moneyKopecks(saved.commonNetKopecks);
-      $('shiftNet').textContent = moneyKopecks(saved.shiftNetKopecks);
+      $('resultLines').innerHTML = renderPayouts(saved.payouts);
+      $('commission').textContent = moneyKopecks(snapshot.totalKopecks - saved.distributedKopecks);
       $('distributed').textContent = moneyKopecks(saved.distributedKopecks);
     }
     const notice = saved.groupNotification?.status;
@@ -571,11 +561,12 @@ function openTab(name) {
 
 populateSelect($('employee1'));
 populateSelect($('employee2'), { allowBlank: true, blankLabel: '⬜ Нет второго' });
-populateSelect($('employee3'), { allowBlank: true, blankLabel: '⬜ Нет третьего' });
+populateSelect($('employee3'), { allowBlank: true, blankLabel: 'Не выбран' });
+populateSelect($('employee4'), { allowBlank: true, blankLabel: 'Не выбран' });
 populateSelect($('employeeFilter'), { allLabel: 'Все сотрудники' });
 populateSelect($('paymentEmployee'));
-[$('employee1'), $('employee2'), $('employee3')].forEach(s => s.addEventListener('change', () => { refreshDisabledOptions(); invalidatePreview(); }));
-['total','morning','evening'].forEach(id => $(id).addEventListener('input', invalidatePreview));
+[$('employee1'), $('employee2'), $('employee3'), $('employee4')].forEach(s => s.addEventListener('change', () => { refreshDisabledOptions(); invalidatePreview(); }));
+['total','morning','day','evening'].forEach(id => $(id).addEventListener('input', invalidatePreview));
 refreshDisabledOptions();
 const initialToday = businessTodayIso();
 $('businessDate').value = initialToday;
@@ -613,7 +604,7 @@ document.addEventListener('visibilitychange', async () => {
   }
   await Promise.allSettled([loadDayStatus(),loadMonthlyCounter(),...(!$('personalTab').hidden?[loadPersonal()]:[loadPersonalCash()])]);
 });
-['total', 'morning', 'evening'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); }));
+['total', 'morning', 'day', 'evening'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); }));
 if (!API_BASE) $('devNotice').hidden = false;
 
 (async () => {

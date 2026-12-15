@@ -30,12 +30,13 @@ function auditTime(value) {
 
 function auditChanges(current, previous) {
   if (!previous) {
-    return `Итог ${auditMoney(current.totalKopecks)} · Утро ${auditMoney(current.morningKopecks)} · Вечер ${auditMoney(current.eveningKopecks)}`;
+    return `Итог ${auditMoney(current.totalKopecks)} · Утро ${auditMoney(current.morningKopecks)} · День ${auditMoney(current.dayKopecks || 0)} · Вечер ${auditMoney(current.eveningKopecks)}`;
   }
 
   const changes = [];
   if (current.totalKopecks !== previous.totalKopecks) changes.push(`Итог ${auditMoney(previous.totalKopecks)} → ${auditMoney(current.totalKopecks)}`);
   if (current.morningKopecks !== previous.morningKopecks) changes.push(`Утро ${auditMoney(previous.morningKopecks)} → ${auditMoney(current.morningKopecks)}`);
+  if ((current.dayKopecks || 0) !== (previous.dayKopecks || 0)) changes.push(`День ${auditMoney(previous.dayKopecks || 0)} → ${auditMoney(current.dayKopecks || 0)}`);
   if (current.eveningKopecks !== previous.eveningKopecks) changes.push(`Вечер ${auditMoney(previous.eveningKopecks)} → ${auditMoney(current.eveningKopecks)}`);
   if (current.participantCount !== previous.participantCount) changes.push(`Сотрудников ${previous.participantCount} → ${current.participantCount}`);
   return changes.length ? changes.join(' · ') : 'Суммы не изменились; сохранена новая версия расчёта.';

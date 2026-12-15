@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827" />
   <title>Чаевые | Encore Café City</title>
   <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261201-personal" />
+  <link rel="stylesheet" href="./styles.css?v=20261215-four-roles" />
   <style>
     .identity-card { box-shadow: none; padding: 14px 16px; }
     .identity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
@@ -87,11 +87,12 @@
           <input id="total" inputmode="decimal" autocomplete="off" placeholder="Например, 15906" />
         </div>
 
-        <div class="row">
+        <div class="row shift-money-row">
           <div class="field">
             <label for="morning">Утро</label>
             <input id="morning" inputmode="decimal" autocomplete="off" placeholder="0" />
           </div>
+          <div class="field"><label for="day">День</label><input id="day" inputmode="decimal" autocomplete="off" placeholder="0" /></div>
           <div class="field">
             <label for="evening">Вечер</label>
             <input id="evening" inputmode="decimal" autocomplete="off" placeholder="0" />
@@ -101,36 +102,35 @@
         <div class="staff-divider"><span>Сотрудники</span></div>
 
         <div class="field">
-          <label for="employee1">Официант 1</label>
+          <label for="employee1">Полная смена 1</label>
           <select id="employee1"></select>
         </div>
         <div class="field">
-          <label for="employee2">Официант 2</label>
+          <label for="employee2">Полная смена 2</label>
           <select id="employee2"></select>
         </div>
         <div class="field">
-          <label for="employee3">Официант 3</label>
+          <label for="employee3">Пятидневка</label>
           <select id="employee3"></select>
-          <div class="hint">Если работает один официант, оставь «Нет второго» и «Нет третьего». Вся сумма после комиссии достанется ему.</div>
+
         </div>
 
+        <div class="field"><label for="employee4">Сокращённый график</label><select id="employee4"></select></div>
         <div class="actions">
           <button id="calc">Рассчитать</button>
           <button id="reset" class="secondary" type="button">Сброс</button>
         </div>
         <div id="error" class="error"></div>
-      </section>
-
-      <section id="results" class="card results result-card">
+        <div id="results" class="results result-card">
         <div class="section-title">Распределено за смену</div>
+        <div class="commission-line"><span>Комиссия 8%</span><b id="commission">0 ₽</b></div>
         <div id="resultLines"></div>
         <div class="details">
-          <div><span>Общая часть после 8%</span><b id="commonNet">0 ₽</b></div>
-          <div><span>Утро + вечер после 8%</span><b id="shiftNet">0 ₽</b></div>
           <div class="sum-check"><span>Всего распределено</span><strong id="distributed">0 ₽</strong></div>
         </div>
         <button id="save" class="save-button" type="button">Сохранить расчёт</button>
         <div id="saveStatus" class="status"></div>
+        </div>
       </section>
 
 <section class="card" id="personalCashCard">
@@ -285,7 +285,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js?v=20261201-personal"></script>
+  <script type="module" src="./app.js?v=20261215-four-roles"></script>
   <script type="module" src="./audit-ui.js"></script>
   <script type="module" src="./staff-access-ui.js"></script>
 

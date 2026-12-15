@@ -12,7 +12,7 @@ export async function auditHistory(url, env) {
   const employee = url.searchParams.get('employee') || '';
   if (employee && !EMPLOYEES.includes(employee)) throw new Error('Неизвестный сотрудник.');
 
-  const sql = `SELECT c.id, c.business_date, c.total_kopecks, c.morning_kopecks, c.evening_kopecks,
+  const sql = `SELECT c.id, c.business_date, c.total_kopecks, c.morning_kopecks, c.evening_kopecks, c.day_kopecks,
       c.participant_count, c.created_at, c.created_by_name, c.is_active, c.replaced_at,
       p.employee_name, p.position, p.amount_kopecks
     FROM calculations c JOIN payouts p ON p.calculation_id = c.id
@@ -28,6 +28,7 @@ export async function auditHistory(url, env) {
       businessDate: row.business_date,
       totalKopecks: Number(row.total_kopecks),
       morningKopecks: Number(row.morning_kopecks),
+      dayKopecks: Number(row.day_kopecks || 0),
       eveningKopecks: Number(row.evening_kopecks),
       participantCount: Number(row.participant_count),
       createdAt: row.created_at,

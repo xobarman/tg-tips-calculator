@@ -119,3 +119,10 @@ Test idempotent auto-payment settlement in DEV and verify original monthly UI; t
 - Fixed rate 4,666 RUB per actually worked shift. Official active payout rows establish actual shifts; personal manual fact corrections and planned 2/2, 5/2 or floating schedule never modify common accounting. Planned days do not count as actual pay.
 - Monthly adjustments are private signed deltas to each base amount; new automatic earnings still accrue. No individual shift card, no personal data in group messages. Daily cash upsert replaces the same date, no duplicates.
 - Additive migration 0009 creates four private tables keyed by Telegram ID. 50 tests passed (including authenticated route isolation); local Chrome smoke with mocked backend passed cash, adjustments, scheduling and month navigation. Actual staff Mini App use still needs confirmation. No synthetic production financial writes.
+
+## 2026-12-15: four shift roles (development)
+- Add day tips and four named positions; eligibility: common 1/2/3, morning 1/2/4, day 1/2/3/4, evening 1/2. Fixed 8% commission. Only the existing five eligible employees; no staff access changes.
+- Shared browser/Worker calc.mjs; history, corrections, scheduled and immediate reports carry day tips. Migration 0010 preserves legacy calculations and payout rows and defaults day to zero.
+- UI uses the existing blue/teal palette, three compact time inputs, one commission row and compact results with roles.
+- The previous visual mockup had incorrect example payouts. Verified sample 10000 / 1000 / 3000 / 2000: 3143.34, 3143.34, 1916.66, 996.66 RUB; total 9200.00.
+- Local tests: 57 PASS; populated SQLite migrations 0007 and 0010 PASS. DEV and production deployment must be verified separately.

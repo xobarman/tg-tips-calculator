@@ -28,7 +28,7 @@ test('authenticated Worker saves, restores and audits four slots in migrated D1 
   assert.equal(status.calculation.dayKopecks,300000);assert.deepEqual(status.calculation.employees,employees);
   const range='?from='+businessDate+'&to='+businessDate;
   const history=await (await call('/api/history'+range)).json();assert.equal(history.items[0].dayKopecks,300000);assert.equal(history.items[0].payouts.length,4);
-  const report=await buildScheduledCard(env,{kind:'day',from:businessDate,to:businessDate});assert.match(report.text,/День:/);assert.match(report.text,/день 1\/4/);
+  const report=await buildScheduledCard(env,{kind:'day',from:businessDate,to:businessDate});assert.match(report.text,/День:/);assert.doesNotMatch(report.text,/Коэффициент/);
   const correction=await call('/api/calculations',{...body,dayKopecks:200000,replace:true});assert.equal(correction.status,201,await correction.text());
   const audit=await (await call('/api/audit-history'+range)).json();assert.equal(audit.items.length,2);assert.equal(audit.items.filter(x=>x.isActive).length,1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM payouts').get().n,8); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calculations WHERE rounding_version=2').get().n,2); db.close();

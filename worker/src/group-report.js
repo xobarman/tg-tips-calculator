@@ -9,41 +9,20 @@ function displayDate(iso) {
 }
 
 export function formatCalculationReport({
-  businessDate, replaced, createdByName, totalKopecks, morningKopecks, dayKopecks = 0, eveningKopecks, result,
+  businessDate, replaced, totalKopecks, morningKopecks, dayKopecks = 0, eveningKopecks, result,
 }) {
-  const commonCount = result.participantCount;
-  const shiftCount = Math.min(2, commonCount);
-  const commonGross = totalKopecks - morningKopecks - dayKopecks - eveningKopecks;
-  const extended = dayKopecks > 0 || result.payouts.some(p => p.position === 4) || result.payouts.some((p,i) => p.position !== i+1);
-  const coeff = result.coefficients;
-  const share = n => n ? "1/"+n : "нет участников";
-  const editor = String(createdByName || 'Сотрудник').replace(/[\r\n\t]+/g, ' ').slice(0, 90);
-  const lines = [
-    replaced ? '✏️ ЧАЕВЫЕ · ИСПРАВЛЕННЫЙ РАСЧЁТ' : '🧾 ЧАЕВЫЕ · НОВЫЙ РАСЧЁТ',
-    'Дата смены: ' + displayDate(businessDate),
-    'Сохранил: ' + editor,
+  return [
+    (replaced ? '✏️ ЧАЕВЫЕ · ИСПРАВЛЕНИЕ' : '🧾 ЧАЕВЫЕ') + ' · ' + displayDate(businessDate),
     '',
-    'Итого за день: ' + money(totalKopecks),
+    'Итого: ' + money(totalKopecks),
     'Утро: ' + money(morningKopecks),
-    ...(extended ? ['День: ' + money(dayKopecks)] : []),
+    'День: ' + money(dayKopecks),
     'Вечер: ' + money(eveningKopecks),
-    'Общая часть: ' + money(commonGross),
-    '',
-    'Общая часть после комиссии: ' + money(result.commonNetKopecks),
-    (extended ? 'Утро + день + вечер после комиссии: ' : 'Утро + вечер после комиссии: ') + money(result.shiftNetKopecks),
-    '',
-    ...(extended ? ['Коэффициенты: общие '+share(coeff.common)+', утро '+share(coeff.morning)+', день '+share(coeff.day)+', вечер '+share(coeff.evening)] : [
-      'Коэффициент общей части: 1/' + commonCount + ' на каждого',
-      'Коэффициент утра/вечера: 1/' + shiftCount + ' первым ' + shiftCount]),
+    'Комиссия ' + FEE_PERCENT + '%: ' + money(totalKopecks - result.distributedKopecks),
     '',
     'Распределение:',
     ...result.payouts.map(p => '• ' + p.employeeName + ' — ' + money(p.amountKopecks)),
-    '',
-    'Комиссия ' + FEE_PERCENT + '% — ' + money(totalKopecks - result.distributedKopecks) + ' (×0,92)',
-    '',
-    'Всего начислено за смену: ' + money(result.distributedKopecks),
-  ];
-  return lines.join('\n');
+  ].join('\n');
 }
 
 /**
@@ -56,7 +35,7 @@ export function reportEntities(text) {
   const entities = [];
   let offset = 0;
   for (const line of text.split('\n')) {
-    if (line.startsWith('Комиссия ') || line.startsWith('Всего начислено за смену:')) {
+    if (line.startsWith('Комиссия ') || line.startsWith('Итого:') || line === 'Распределение:') {
       entities.push({ type:'bold', offset, length:line.length });
     }
     offset += line.length + 1;

@@ -135,3 +135,6 @@ Test idempotent auto-payment settlement in DEV and verify original monthly UI; t
 ## 2026-12-15: exact total commission
 - New calculations use rounding_version=2: net = round(total * 92/100); pool cents allocated by largest remainder, ties resolved by existing pool order. Eligibility and employee split rules unchanged.
 - Migration 0011 adds a version column with default 1; old rows retain all amounts and scheduled reports reconstruct version 1. New inserts explicitly set version 2. No recalculation of historical payouts.
+
+## 2026-12-15: compact Telegram shift reports
+- New and corrected shift messages (including scheduled retries) show date, gross total, morning/day/evening, actual fee and recipient payouts only. Correction is explicitly marked. Remove author, coefficient rows, intermediate totals and redundant net total. Period/month reports and financial logic unchanged. No historical Telegram messages edited or deleted.

@@ -18,47 +18,32 @@ const detail = (overrides = {}) => {
   };
 };
 
-test('one clear message includes date, 8% fee, coefficients, input parts and net payouts', () => {
+test('compact report contains only date, gross inputs, fee and payouts', () => {
   const report = formatCalculationReport(detail());
-  assert.match(report, /НОВЫЙ РАСЧЁТ/);
-  assert.match(report, /21.10.2026/);
-  assert.match(report, /5\s?400,00\s?₽/u);
-  assert.match(report, /Утро:/);
-  assert.match(report, /Вечер:/);
-  assert.match(report, /Общая часть:/);
-  assert.match(report, /8%/);
-  assert.match(report, /1\/2 на каждого/);
-  assert.match(report, /1\/2 первым 2/);
-  assert.match(report, /Анна/);
-  assert.match(report, /Снежа/);
-  assert.match(report, /Всего начислено за смену:/);
+  const normalize = s => s.replace(/\s(?=\d{3},|₽)/gu, ' ');
+  assert.equal(normalize(report), [
+    '🧾 ЧАЕВЫЕ · 21.10.2026', '',
+    'Итого: 5 400,00 ₽', 'Утро: 500,00 ₽', 'День: 0,00 ₽', 'Вечер: 1 000,00 ₽',
+    'Комиссия 8%: 432,00 ₽', '', 'Распределение:',
+    '• Анна — 2 484,00 ₽', '• Снежа — 2 484,00 ₽',
+  ].join('\n'));
+  assert.doesNotMatch(report, /Коэффициент|Общая часть|Сохранил|Всего начислено|×0,92/);
 });
 
 test('correction is explicitly distinguishable from first save', () => {
-  const correction = formatCalculationReport(detail({ replaced: true }));
-  assert.match(correction, /ИСПРАВЛЕННЫЙ РАСЧЁТ/);
-  assert.doesNotMatch(correction, /НОВЫЙ РАСЧЁТ/);
+  assert.match(formatCalculationReport(detail({replaced:true})), /ИСПРАВЛЕНИЕ/);
+  assert.doesNotMatch(formatCalculationReport(detail()), /ИСПРАВЛЕНИЕ/);
 });
 
-test('single waiter shows both coefficients as one whole share', () => {
-  const result = calculateDistribution({
-    totalKopecks: 100000, morningKopecks: 20000, eveningKopecks: 30000,
-    employees: ['Александр', '', ''],
-  });
-  const report = formatCalculationReport(detail({ totalKopecks: 100000, morningKopecks: 20000, eveningKopecks: 30000, result }));
-  assert.match(report, /1\/1 на каждого/);
-  assert.match(report, /1\/1 первым 1/);
-  assert.match(report, /920,00\s?₽/u);
-});
-
-test('3-person report preserves third waiter common-only coefficient', () => {
-  const result = calculateDistribution({
-    totalKopecks: 100000, morningKopecks: 20000, eveningKopecks: 30000,
-    employees: ['Александр', 'Анна', 'Снежа'],
-  });
-  const report = formatCalculationReport(detail({ totalKopecks: 100000, morningKopecks: 20000, eveningKopecks: 30000, result }));
-  assert.match(report, /1\/3 на каждого/);
-  assert.match(report, /1\/2 первым 2/);
+test('four roles show day and actual stored payout amounts without coefficients', () => {
+  const totalKopecks=1000000,morningKopecks=100000,dayKopecks=300000,eveningKopecks=200000;
+  const result=calculateDistribution({totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees:['Александр','Александра','Анна','Снежа']});
+  const report=formatCalculationReport(detail({totalKopecks,morningKopecks,dayKopecks,eveningKopecks,result}));
+  assert.match(report,/День: 3\s000,00\s₽/u);
+  assert.match(report,/Комиссия 8%: 800,00\s₽/u);
+  assert.equal(report.split('\n').filter(l=>l.startsWith('• ')).length,4);
+  assert.match(report,/Снежа — 996,66\s₽/u);
+  assert.doesNotMatch(report,/Коэффициент|Общая часть/);
 });
 
 test('unconfigured bot group sends nothing; no Telegram request', async () => {
@@ -103,14 +88,12 @@ test('untrusted non-group chat identifiers are rejected before network request',
   assert.equal(calls,0);
 });
 
-test('commission is separated and emphasized with Telegram UTF-16 bold entities', () => {
-  const text = formatCalculationReport(detail());
-  const commission = text.split('\n').find(line => line.startsWith('Комиссия '));
-  assert.ok(commission);
-  assert.match(commission, /8% — /);
-  assert.ok(text.includes(commission+'\n\nВсего начислено за смену: '));
-  assert.ok(text.split('\n').at(-1).startsWith('Всего начислено за смену:'));
-  assert.ok(!text.includes('🟡'));
-  assert.ok(reportEntities(text).some(e => e.type==='bold' && text.slice(e.offset,e.offset+e.length)===commission));
-  assert.ok(text.includes(' — '));
+test('gross, commission and distribution heading use correct Telegram UTF-16 bold entities', () => {
+  const text=formatCalculationReport(detail());
+  const lines=reportEntities(text).map(e=>text.slice(e.offset,e.offset+e.length));
+  assert.equal(lines.length,3);
+  assert.match(lines[0],/^Итого:/);
+  assert.match(lines[1],/^Комиссия 8%:/);
+  assert.equal(lines[2],'Распределение:');
+  assert.match(text.split('\n').at(-1),/^• Снежа/);
 });

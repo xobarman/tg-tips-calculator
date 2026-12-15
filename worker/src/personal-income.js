@@ -1,7 +1,8 @@
+import { isBusinessDate } from './business-date.js';
 import { resolveStaffAccess, STAFF_ACCESS_NAMES } from './staff-access.js';
 export const SHIFT_RATE=466600;
 const fail=(msg,status=400)=>{const e=new Error(msg);e.status=status;throw e;};
-const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+const validDate = isBusinessDate;
 export function bounds(month){
   if(typeof month!=='string'||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Некорректный месяц.');
   const from=month+'-01',d=new Date(from+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);

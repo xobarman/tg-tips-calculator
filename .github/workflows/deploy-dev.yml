@@ -59,7 +59,14 @@ jobs:
       - name: Install Wrangler
         if: steps.secrets.outputs.ready == 'true'
         working-directory: worker
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Run regression tests before deployment
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: worker
+        run: |
+          npm test
+          python3 test/migration_single_waiter.py
 
       - name: Prepare static assets
         if: steps.secrets.outputs.ready == 'true'

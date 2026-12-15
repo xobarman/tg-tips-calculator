@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'release/**'
     paths:
       - 'index.html'
       - 'app.js'
@@ -59,7 +58,13 @@ jobs:
 
       - name: Install Wrangler
         working-directory: worker
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Run regression tests before deployment
+        working-directory: worker
+        run: |
+          npm test
+          python3 test/migration_single_waiter.py
 
       - name: Prepare production static assets
         shell: bash
@@ -98,12 +103,9 @@ jobs:
           }
 
           DB_ID="$(get_db_id)"
+
           if [[ -z "$DB_ID" ]]; then
-            npx wrangler d1 create "$DB_NAME"
-            DB_ID="$(get_db_id)"
-          fi
-          if [[ -z "$DB_ID" ]]; then
-            echo "Could not resolve production D1 database ID for $DB_NAME" >&2
+            echo "Production D1 missing: $DB_NAME. Refusing to create or deploy an empty financial database." >&2
             exit 1
           fi
 

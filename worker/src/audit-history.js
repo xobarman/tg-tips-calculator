@@ -1,7 +1,8 @@
+import { isBusinessDate } from './business-date.js';
 import { EMPLOYEES } from './calc.js';
 
 function parseDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) throw new Error('Некорректная дата.');
+  if (!isBusinessDate(value)) throw new Error('Некорректная дата.');
   return value;
 }
 

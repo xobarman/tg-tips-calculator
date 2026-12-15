@@ -1,3 +1,4 @@
+import { isBusinessDate } from './business-date.js';
 import { personalRoute } from './personal-income.js';
 import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
 import { auditHistory } from './audit-history.js';
@@ -98,7 +99,7 @@ function ensureOwner(user, env) {
 }
 
 function parseDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) throw new ApiError(400, 'Некорректная дата.');
+  if (!isBusinessDate(value)) throw new ApiError(400, 'Некорректная дата.');
   return value;
 }
 

@@ -11,6 +11,19 @@ export function splitEvenly(totalKopecks, count) {
 export function applyFee(grossKopecks) {
   return Math.round(grossKopecks * (100 - FEE_PERCENT) / 100);
 }
+// The day field is a cumulative checkpoint. The distribution engine and D1
+// continue to use disjoint interval amounts, preserving historical arithmetic.
+export function dayIntervalFromCumulative(morningKopecks, dayCumulativeKopecks) {
+  if (![morningKopecks, dayCumulativeKopecks].every(v => Number.isSafeInteger(v) && v >= 0))
+    throw new Error('Некорректная сумма утра или дня.');
+  if (dayCumulativeKopecks === 0) return 0;
+  if (dayCumulativeKopecks < morningKopecks)
+    throw new Error('Дневной итог не может быть меньше утреннего.');
+  return dayCumulativeKopecks - morningKopecks;
+}
+export function dayCumulativeFromInterval(morningKopecks, dayKopecks) {
+  return dayKopecks ? morningKopecks + dayKopecks : 0;
+}
 export function calculateDistribution({ totalKopecks, morningKopecks, dayKopecks = 0, eveningKopecks, employees, roundingVersion = 2 }) {
   const amounts = [totalKopecks, morningKopecks, dayKopecks, eveningKopecks];
   if (amounts.some(v => !Number.isSafeInteger(v) || v < 0 || v > 1000000000)) throw new Error('Суммы должны быть целыми копейками и не меньше нуля (до 10 млн ₽).');

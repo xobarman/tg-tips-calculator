@@ -1,4 +1,4 @@
-import { EMPLOYEES, ROLE_LABELS, calculateDistribution } from './calc.mjs?v=20261215-exact-commission';
+import { EMPLOYEES, ROLE_LABELS, calculateDistribution, dayIntervalFromCumulative, dayCumulativeFromInterval } from './calc.mjs?v=20261223-cumulative-day';
 const BUSINESS_TIME_ZONE = 'Europe/Moscow';
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
@@ -87,13 +87,13 @@ function calculate() {
   clearError();
   const totalKopecks = parseMoneyToKopecks($('total').value);
   const morningKopecks = parseMoneyToKopecks($('morning').value);
-  const dayKopecks = parseMoneyToKopecks($('day').value);
+  const dayCumulativeKopecks = parseMoneyToKopecks($('day').value);
   const eveningKopecks = parseMoneyToKopecks($('evening').value);
   const employees = [1,2,3,4].map(i=>$('employee'+i).value);
   let result;
-  try { result=calculateDistribution({totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees}); }
+  try { const dayKopecks=dayIntervalFromCumulative(morningKopecks,dayCumulativeKopecks); result=calculateDistribution({totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees}); }
   catch(e) { return showError(e.message); }
-  lastCalculation={businessDate:$('businessDate').value||businessTodayIso(),totalKopecks,morningKopecks,dayKopecks,eveningKopecks,employees,payouts:result.payouts};
+  lastCalculation={businessDate:$('businessDate').value||businessTodayIso(),totalKopecks,morningKopecks,dayKopecks:dayCumulativeKopecks,dayInputMode:'cumulative-v1',eveningKopecks,employees,payouts:result.payouts};
   $('resultLines').innerHTML=renderPayouts(result.payouts);
   $('commission').textContent=moneyKopecks(totalKopecks-result.distributedKopecks);
   $('distributed').textContent=moneyKopecks(result.distributedKopecks);
@@ -166,7 +166,7 @@ async function loadDayStatus({ prefill = false } = {}) {
       const c = currentDayStatus.calculation;
       $('total').value = (c.totalKopecks / 100).toFixed(2).replace('.', ',');
       $('morning').value = (c.morningKopecks / 100).toFixed(2).replace('.', ',');
-      $('day').value = ((c.dayKopecks || 0) / 100).toFixed(2).replace('.', ',');
+      $('day').value = (dayCumulativeFromInterval(c.morningKopecks,c.dayKopecks || 0) / 100).toFixed(2).replace('.', ',');
       $('evening').value = (c.eveningKopecks / 100).toFixed(2).replace('.', ',');
       [1, 2, 3, 4].forEach((position, i) => { $('employee' + position).value = c.employees?.[i] || ''; });
       refreshDisabledOptions();

@@ -135,3 +135,8 @@ Test idempotent auto-payment settlement in DEV and verify original monthly UI; t
 ## 2026-12-15: exact total commission
 - New calculations use rounding_version=2: net = round(total * 92/100); pool cents allocated by largest remainder, ties resolved by existing pool order. Eligibility and employee split rules unchanged.
 - Migration 0011 adds a version column with default 1; old rows retain all amounts and scheduled reports reconstruct version 1. New inserts explicitly set version 2. No recalculation of historical payouts.
+
+## 2026-12-23: cumulative daytime checkpoint correction
+- Owner confirmed that day is the cumulative amount at the shortened shift's departure, including morning. UI labels this explicitly, subtracts morning only once, and reloads stored interval values as the cumulative checkpoint. The API independently converts the checkpoint and refuses a positive day amount from stale clients lacking cumulative-v1 mode. Evening remains separate.
+- Migration 0012 appends recalculated active versions of saved positive-day, positive-morning calculations from Dec 15 onward and retains original calculations, payouts, day submitter and audit linkage; zero-morning cases are already equivalent. Existing rounding v2 and eligible role pools are unchanged. Payment records and closed periods are NOT rewritten; past-period corrections remain reconciliation differences.
+- Exact role/rounding migration regression, authenticated API and historical preservation tests locally pass. DEV and PROD deployment/readback are separate gates.

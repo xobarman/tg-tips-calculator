@@ -20,7 +20,8 @@ test('authenticated Worker saves, restores and audits four slots in migrated D1 
   params.set('hash',createHmac('sha256',key).update([...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
   const call=(path,body)=>worker.fetch(new Request('https://test'+path,{method:body?'POST':'GET',headers:{'X-Telegram-Init-Data':params.toString(),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),env);
   const businessDate='2026-12-01', employees=['Александр','Александра','Анна','Снежа'];
-  const body={businessDate,totalKopecks:1000000,morningKopecks:100000,dayKopecks:300000,eveningKopecks:200000,employees};
+  const body={businessDate,totalKopecks:1000000,morningKopecks:100000,dayKopecks:400000,dayInputMode:'cumulative-v1',eveningKopecks:200000,employees};
+  const stale=await call('/api/calculations',{...body,dayInputMode:undefined});assert.equal(stale.status,400);
   const save=await call('/api/calculations',body);const saved=await save.json();
   assert.equal(save.status,201,JSON.stringify(saved));
   assert.deepEqual(saved.payouts.map(p=>p.amountKopecks),[314334,314334,191666,99666]);
@@ -29,7 +30,7 @@ test('authenticated Worker saves, restores and audits four slots in migrated D1 
   const range='?from='+businessDate+'&to='+businessDate;
   const history=await (await call('/api/history'+range)).json();assert.equal(history.items[0].dayKopecks,300000);assert.equal(history.items[0].payouts.length,4);
   const report=await buildScheduledCard(env,{kind:'day',from:businessDate,to:businessDate});assert.match(report.text,/День:/);assert.match(report.text,/день 1\/4/);
-  const correction=await call('/api/calculations',{...body,dayKopecks:200000,replace:true});assert.equal(correction.status,201,await correction.text());
+  const correction=await call('/api/calculations',{...body,dayKopecks:300000,replace:true});assert.equal(correction.status,201,await correction.text());
   const audit=await (await call('/api/audit-history'+range)).json();assert.equal(audit.items.length,2);assert.equal(audit.items.filter(x=>x.isActive).length,1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM payouts').get().n,8); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calculations WHERE rounding_version=2').get().n,2); db.close();
 });

@@ -92,12 +92,14 @@
             <label for="morning">Утро</label>
             <input id="morning" inputmode="decimal" autocomplete="off" placeholder="0" />
           </div>
-          <div class="field"><label for="day">День</label><input id="day" inputmode="decimal" autocomplete="off" placeholder="0" /></div>
+          <div class="field"><label for="day">День (итог)</label><input id="day" inputmode="decimal" autocomplete="off" placeholder="0" /></div>
           <div class="field">
-            <label for="evening">Вечер</label>
+            <label for="evening">Вечер (отдельно)</label>
             <input id="evening" inputmode="decimal" autocomplete="off" placeholder="0" />
           </div>
         </div>
+
+        <div class="hint">День (итог) — вся сумма к уходу сокращённой смены, включая утро. Вечер — отдельная сумма.</div>
 
         <div class="staff-divider"><span>Сотрудники</span></div>
 
@@ -285,7 +287,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./app.js?v=20261215-exact-commission"></script>
+  <script type="module" src="./app.js?v=20261223-cumulative-day"></script>
   <script type="module" src="./audit-ui.js"></script>
   <script type="module" src="./staff-access-ui.js"></script>
 

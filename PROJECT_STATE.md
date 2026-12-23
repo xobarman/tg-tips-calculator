@@ -138,3 +138,8 @@ Test idempotent auto-payment settlement in DEV and verify original monthly UI; t
 
 ## 2026-12-15: compact Telegram shift reports
 - New and corrected shift messages (including scheduled retries) show date, gross total, morning/day/evening, actual fee and recipient payouts only. Correction is explicitly marked. Remove author, coefficient rows, intermediate totals and redundant net total. Period/month reports and financial logic unchanged. No historical Telegram messages edited or deleted.
+
+## 2026-12-23: cumulative daytime checkpoint correction
+- Owner confirmed that day is the cumulative amount at the shortened shift's departure, including morning. UI labels this explicitly, subtracts morning only once, and reloads stored interval values as the cumulative checkpoint. The API independently converts the checkpoint and refuses a positive day amount from stale clients lacking cumulative-v1 mode. Evening remains separate.
+- Migration 0012 appends recalculated active versions of saved positive-day, positive-morning calculations from Dec 15 onward and retains original calculations, payouts, day submitter and audit linkage; zero-morning cases are already equivalent. Existing rounding v2 and eligible role pools are unchanged. Payment records and closed periods are NOT rewritten; past-period corrections remain reconciliation differences.
+- Exact role/rounding migration regression, authenticated API and historical preservation tests locally pass. DEV and PROD deployment/readback are separate gates.

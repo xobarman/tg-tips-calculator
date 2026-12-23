@@ -1,6 +1,6 @@
 import { isBusinessDate } from './business-date.js';
 import { personalRoute } from './personal-income.js';
-import { EMPLOYEES, FEE_PERCENT, calculateDistribution } from './calc.js';
+import { EMPLOYEES, FEE_PERCENT, calculateDistribution, dayIntervalFromCumulative } from './calc.js';
 import { auditHistory } from './audit-history.js';
 import { deliverReport, formatCalculationReport } from './group-report.js';
 import { runScheduledReports } from './scheduled-reports.js';
@@ -195,7 +195,12 @@ async function saveCalculation(request, env, user) {
   const totalKopecks = parseKopecks(body.totalKopecks, 'Итог');
   const morningKopecks = parseKopecks(body.morningKopecks, 'Утро');
   const eveningKopecks = parseKopecks(body.eveningKopecks, 'Вечер');
-  const dayKopecks = parseKopecks(body.dayKopecks ?? 0, 'День');
+  const dayCumulativeKopecks = parseKopecks(body.dayKopecks ?? 0, 'День');
+  if (dayCumulativeKopecks > 0 && body.dayInputMode !== 'cumulative-v1')
+    throw new ApiError(400, 'Обновите мини-приложение: дневной итог теперь накопительный.');
+  let dayKopecks;
+  try { dayKopecks = dayIntervalFromCumulative(morningKopecks, dayCumulativeKopecks); }
+  catch (error) { throw new ApiError(400, error.message); }
   const employees = Array.isArray(body.employees) ? body.employees.map(v => String(v || '')) : [];
   const replace = body.replace === true;
   const existing = await activeCalculationForDate(env, businessDate);
@@ -237,8 +242,8 @@ async function saveCalculation(request, env, user) {
 
   statements.push(env.DB.prepare(`INSERT INTO calculations
     (id, business_date, total_kopecks, morning_kopecks, evening_kopecks, day_kopecks, fee_percent, participant_count,
-     created_by_telegram_id, created_by_name, is_active, day_submitter_telegram_id, rounding_version)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 2)`)
+     created_by_telegram_id, created_by_name, is_active, day_submitter_telegram_id, rounding_version, day_input_version)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 2, 1)`)
     .bind(id, businessDate, totalKopecks, morningKopecks, eveningKopecks, dayKopecks, FEE_PERCENT, result.participantCount,
       String(user.id), displayName, daySubmitterId));
 

@@ -141,7 +141,7 @@ jobs:
 
       - name: Apply production D1 migrations
         working-directory: worker
-        run: npx wrangler d1 migrations apply DB --remote --config wrangler.prod.toml
+        run: node verify-day-migration.mjs wrangler.prod.toml
 
       - name: Deploy production Worker and static assets
         working-directory: worker
